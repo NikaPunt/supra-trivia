@@ -189,3 +189,28 @@ test("a host's manual award cannot be a typo: it is limited to what the question
   assert.equal((await act({ action: "theme_review", guessId: guess.id, points: 10 })).statusCode, 200, "10 is allowed");
   await app.close();
 });
+
+test("big-point nights: a theme bonus can be 1000, and marks by hand reach twice what a question or the theme is worth", async () => {
+  const { app, as, save } = await setup();
+  const a = await as("a@example.com");
+  const night = (bonus: number) => ({ ...trivia([q({ points: 800 })]), settings: { maxGuesses: 3, timeLimit: 0, theme: { secret: "s", hint: "", formal: "", bonus } } });
+  await refused(await save(a, night(1000.5)), "a theme bonus over 1000");
+  const saved = await save(a, night(1000));
+  assert.equal(saved.statusCode, 201);
+  const { id, code } = (await app.inject({ method: "POST", url: `/api/trivias/${saved.json().id}/sessions`, headers: bare(a) as any })).json();
+  const act = (x: object) => app.inject({ method: "POST", url: `/api/sessions/${id}/action`, headers: a as any, payload: JSON.stringify(x) });
+  const join = (nickname: string) => app.inject({ method: "POST", url: "/api/join", headers: { origin: cfg.BASE_URL, "content-type": "application/json" }, payload: JSON.stringify({ code, nickname }) });
+  const p = { cookie: String((await join("Ann")).headers["set-cookie"]).split(";")[0]!, origin: cfg.BASE_URL, "content-type": "application/json" };
+  await join("Bob"); // so one right guess does not end the theme
+  await act({ action: "begin" });
+  await app.inject({ method: "POST", url: "/api/play/answer", headers: p, payload: JSON.stringify({ value: { text: "a" } }) });
+  await app.inject({ method: "POST", url: "/api/play/theme", headers: p, payload: JSON.stringify({ guess: "idea" }) });
+  await act({ action: "close" });
+  const v = (await app.inject({ url: `/api/sessions/${id}`, headers: a as any })).json();
+  assert.equal((await act({ action: "review", answerId: v.answers[0].id, points: 1600 })).statusCode, 200);
+  assert.equal((await act({ action: "review", answerId: v.answers[0].id, points: 1600.5 })).statusCode, 409);
+  assert.equal(v.theme.guesses[0].suggested, 1000);
+  assert.equal((await act({ action: "theme_review", guessId: v.theme.guesses[0].id, points: 2000.5 })).statusCode, 409);
+  assert.equal((await act({ action: "theme_review", guessId: v.theme.guesses[0].id, points: 1000 })).statusCode, 200);
+  await app.close();
+});

@@ -79,7 +79,7 @@ const set = (a, points) => async () => {
 
 /** The marking buttons. On a marked answer the one it got is filled in, so what each team got is plain to see. */
 function award(a, chosen) {
-  const custom = h("input", { type: "number", step: "0.5", min: -1000, max: 1000, placeholder: "pts", style: "width:5em", "aria-label": `Custom points for ${a.nickname}` });
+  const custom = h("input", { type: "number", step: "0.5", placeholder: "pts", style: "width:5em", "aria-label": `Custom points for ${a.nickname}` });
   // Once an answer is marked, only the button it got keeps its colour; the others go plain, so the choice stands out.
   const b = (kind, label, points, cls = "") => h("button", { class: !chosen ? cls : chosen === kind ? `${cls} chosen` : "", "aria-pressed": String(chosen === kind), onclick: set(a, points) }, label);
   return h("span", { class: "row" },
@@ -143,7 +143,7 @@ function themePanel(s) {
   if (t.revealed) return h("div", { class: "card theme-card" }, h("h2", {}, "Secret theme (revealed)"), h("p", {}, h("strong", {}, t.secret)),
     t.bonuses.length ? h("p", { class: "muted" }, "Bonuses: " + t.bonuses.map((b) => `${b.nickname} ${fmt(b.points)}`).join(", ")) : h("p", { class: "muted" }, "Nobody earned the bonus."));
   const custom = (g) => {
-    const box = h("input", { type: "number", step: "0.5", min: 0, max: 1000, placeholder: "points", style: "width:6em", "aria-label": "Custom bonus points" });
+    const box = h("input", { type: "number", step: "0.5", min: 0, placeholder: "points", style: "width:6em", "aria-label": "Custom bonus points" });
     return h("span", { class: "row" }, box,
       h("button", { onclick: () => { if (box.value !== "") act({ action: "theme_review", guessId: g.id, points: Number(box.value) })(); } }, "Set"));
   };

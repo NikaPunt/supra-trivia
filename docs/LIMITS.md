@@ -11,7 +11,7 @@ Everything the app limits, so nothing is a surprise. All of these are enforced b
 | Final Jeopardy wager | kept by the server; locked the moment the question is shown; whatever a phone sends with its answer is ignored |
 | Confidence values | each value in the pool can be used once per player (team). A skipped question spends nothing; a wrong answer still spends its stake. A pool has 2 to 10 values |
 | A host's manual award | up to twice what the question is worth, and never less than 10 (so 10 on a 4-point question, 40 on a 20-point wager). More is refused with a message, which catches typing 100 for 1. Raise the question's points in the builder if you really want more |
-| A theme bonus | up to twice the trivia's bonus, never less than 10 |
+| A theme bonus | set in the builder, from 0.5 to 1000; by hand, up to twice that, never less than 10 |
 | Numbers in numeric questions and answers | between -1,000,000,000,000,000 and 1,000,000,000,000,000 |
 
 ## Guesses and time

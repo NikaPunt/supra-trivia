@@ -638,7 +638,7 @@ function themeCard() {
       labelled("Explanation", "The phones and the TV show it once the theme goes public."),
       h("textarea", { rows: 3, maxlength: 600, oninput: (e) => { s.theme.formal = e.target.value; } }, s.theme.formal ?? ""),
       labelled("Points for finding it", "The same for every team, however early it guessed. Bonuses stay hidden from every scoreboard until the theme goes public."),
-      h("input", { type: "number", min: 0.5, max: 100, step: 0.5, value: s.theme.bonus ?? 4, oninput: (e) => { s.theme.bonus = e.target.value; } }),
+      h("input", { type: "number", min: 0.5, max: 1000, step: 0.5, value: s.theme.bonus ?? 4, oninput: (e) => { s.theme.bonus = e.target.value; } }),
       h("p", { class: "muted" }, state.rounds.length > 1
         ? `Teams guess whenever they like and you approve the guesses. It goes public when round 2 ("${state.rounds[1].title}") starts, when every team has found it, or when you reveal it.`
         : "Teams guess whenever they like and you approve the guesses. With only one round it goes public at the end of the game, unless every team finds it or you reveal it sooner.")) : null);
