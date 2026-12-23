@@ -155,3 +155,54 @@ test("a phone that is not at a table never gets a 401 or 403, whatever it asks (
   assert.match(js, /state\.gone/, "the game page goes home when told it is not at a table");
   assert.match(src("js/common.js"), /addEventListener\("gone"/, "the live stream stops on gone");
 });
+
+test("builder: an open question is dragged by its title row, so Firefox puts the cursor where you click in its boxes", () => {
+  const js = src("js/builder.js");
+  assert.match(js, /class: "mod", draggable: m\.open \? null : "true"/, "the card around the text boxes is not draggable while open");
+  assert.match(js, /class: "head", draggable: m\.open \? "true" : null/, "the title row is");
+});
+
+test("builder: the question types scroll inside their card, so the painted frame around it stays put", () => {
+  const css = src("styles.css");
+  assert.doesNotMatch(css, /aside\.palette\.card \{[^}]*overflow/, "the card itself never scrolls");
+  assert.match(css, /\.palette-list \{[^}]*overflow: auto/);
+  assert.match(src("js/builder.js"), /class: "palette-list"/);
+});
+
+test("every look keeps its text readable: at least 4.5:1, on every surface and on filled buttons", () => {
+  const css = src("styles.css");
+  const block = (start: string): Record<string, string> => {
+    const from = css.indexOf(start);
+    assert.ok(from >= 0, `${start} is in the stylesheet`);
+    const body = css.slice(css.indexOf("{", from) + 1, css.indexOf("}", from));
+    return Object.fromEntries([...body.matchAll(/--([a-z0-9-]+):\s*(#[0-9a-f]{6})\b/g)].map((m) => [m[1]!, m[2]!]));
+  };
+  const dark = block(":root {");
+  const looks: Record<string, Record<string, string>> = {
+    "Pirosmani": dark,
+    "Pirosmani, light": { ...dark, ...block(':root:is(:not([data-design]), [data-design="pirosmani"]) {') },
+    "Supper club": { ...dark, ...block('html[data-design="supper"] {') },
+    "Paper and ink": { ...dark, ...block('html[data-design="paper"] {') },
+    "Game show": { ...dark, ...block('html[data-design="show"] {') },
+  };
+  const light = (hex: string) => {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+  };
+  const ratio = (a: string, b: string) => { const [x, y] = [light(a), light(b)].sort((p, q) => q - p); return (x! + 0.05) / (y! + 0.05); };
+  const pairs: [string, string][] = [
+    ...["text", "text-2", "text-3", "accent-text", "danger", "ok"].flatMap((t) => ["ground", "panel", "panel-2"].map((bg): [string, string] => [t, bg])),
+    ["text", "bar"], ["text-2", "bar"], ["text-3", "bar"], ["accent-text", "bar"],
+    ["accent-ink", "accent"], ["accent-ink", "accent-hover"], ["on-fill", "danger-fill"], ["on-fill", "ok-fill"], ["board-text", "board"], ["board-2", "board"],
+  ];
+  for (const [look, t] of Object.entries(looks)) for (const [fg, bg] of pairs) {
+    const got = ratio(t[fg]!, t[bg]!);
+    assert.ok(got >= 4.5, `${look}: --${fg} on --${bg} is ${got.toFixed(2)}:1`);
+  }
+});
+
+test("builder: a box that redraws the page when you leave it waits for the click to finish", () => {
+  const js = src("js/builder.js");
+  for (const line of js.split("\n").filter((l) => /oninput:.*onchange:/.test(l))) assert.doesNotMatch(line, /onchange:.*[^a-zA-Z]render\(\)/, line.trim().slice(0, 90));
+  assert.match(js, /if \(redrawDue && !pressing && !drag\) render\(\)/);
+});

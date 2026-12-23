@@ -104,8 +104,8 @@ export const themeSchema = z.object({
   hint: z.string().max(300).default(""),
   /** The full explanation shown when the theme is revealed. */
   formal: z.string().max(600).default(""),
-  /** Points for finding the theme. The same for everyone, however early they guessed. */
-  bonus: z.number().min(0.5).max(100).multipleOf(0.5).default(4),
+  /** Points for finding the theme. The same for everyone, however early they guessed. Up to what a question can be worth. */
+  bonus: z.number().min(0.5).max(1000).multipleOf(0.5).default(4),
 });
 
 export const settingsSchema = z.object({

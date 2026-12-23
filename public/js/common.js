@@ -134,7 +134,20 @@ export function questionBlock(it, timer) {
   const paras = String(it.public.question).split(/\n+/).map((t) => t.trim()).filter(Boolean);
   return h("section", { class: "board" },
     h("div", { class: "where" }, h("span", {}, where, h("span", {}, ` · ${it.pos.n}/${it.pos.of}`)), clockEl(timer)),
+    it.public.theme ? h("div", { class: "qtheme" }, `Theme: ${it.public.theme}`) : null,
     paras.map((t, i) => h("p", { class: paras.length > 1 && i === paras.length - 1 ? "ask" : "" }, t)));
+}
+
+/** The slide before a confidence set: the theme of each question in order, and the values to spend. The questions come after it. */
+export function introBlock(it) {
+  const { themes, values } = it.intro;
+  const n = themes.length;
+  return h("section", { class: "board intro" },
+    h("div", { class: "where" }, h("span", {}, `${it.round}${it.section ? `: ${it.section}` : ""}`)),
+    h("p", { class: "ask" }, n === 1 ? "The next question is a confidence question." : `The next ${n} questions are a confidence set.`),
+    h("ol", { class: "themes" }, themes.map((t, i) => h("li", {}, h("span", { class: "num" }, String(i + 1)), t ? h("span", {}, t) : h("span", { class: "muted" }, "The theme of this one is not given.")))),
+    h("div", { class: "values" }, h("span", {}, "Values to spend:"), values.map((v) => h("span", { class: "value" }, String(v)))),
+    h("p", { class: "muted" }, "Put a value on each answer. Each value can be used once, and a right answer earns it."));
 }
 
 /**
