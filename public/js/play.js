@@ -1,5 +1,5 @@
 import { foldGuesses } from "./layout.js";
-import { $, api, describeAnswer, enterIfChanged, h, keepAwake, live, mount, questionBlock, revealBlock, art, scoreSign, stable, syncClock, themeNote, timerOf } from "./common.js";
+import { $, api, describeAnswer, enterIfChanged, h, keepAwake, live, mount, introBlock, questionBlock, revealBlock, art, scoreSign, stable, syncClock, themeNote, timerOf } from "./common.js";
 
 // Typed text survives re-renders caused by live updates.
 const drafts = { items: [], extra: "", answer: "", theme: "", stake: "", key: "", seen: "", wager: "", seenWager: "" };
@@ -186,6 +186,9 @@ function render(state) {
       themeCard(state), board(state), foot(state));
   }
   const it = state.item;
+  if (it.stage === "intro") {
+    return mount($("#app"), introBlock(it), h("p", { class: "muted" }, "The first question appears when the host starts the set."), themeCard(state), foot(state));
+  }
   const mine = state.myAnswers;
   mount($("#app"),
     questionBlock(it, timerOf(state)),
@@ -305,7 +308,7 @@ async function refresh() {
       const el = [...document.querySelectorAll("#app input")].find((i) => i.getAttribute("aria-label") === keep.label);
       if (el && !el.disabled) { el.focus(); try { el.setSelectionRange(keep.at, keep.at); } catch { /* not a text box */ } }
     }
-    enterIfChanged(`${state.number}:${state.phase}`, anim);
+    enterIfChanged(`${state.number}:${state.phase}:${state.item?.stage ?? ""}`, anim);
   }
   catch (e) { if (e.gone || e.status === 401) location.href = "/"; }
 }

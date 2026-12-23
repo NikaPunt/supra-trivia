@@ -1,4 +1,4 @@
-import { $, api, clock as countdown, deviceId, h, hostHeader, mount, questionBlock } from "./common.js";
+import { $, api, clock as countdown, deviceId, h, hostHeader, introBlock, mount, questionBlock } from "./common.js";
 import { alsoAccept, formatMinutes, isBlank, isSetName, maxPoints, readiness, roundSummary, suggestValues } from "./ready.js";
 const me = await hostHeader($("#bar"));
 
@@ -18,7 +18,7 @@ state.settings.timeLimit ??= 180;
 // A brand-new trivia has no id on the server yet, so its draft stays in this browser only.
 // Drafts are never dropped for being big. If one cannot be stored somewhere, the page says so, so the host can Save or Export JSON.
 const DRAFT_KEY = `trivia-draft:${me?.email ?? "?"}:${id ?? "new"}`; // per person, so a shared browser never offers one host's work to another
-const UI_ONLY = new Set(["open", "_newSection", "_preview", "_points"]); // how the page is showing a question, not part of the trivia
+const UI_ONLY = new Set(["open", "_newSection", "_preview", "_points", "_theme"]); // how the page is showing a question, not part of the trivia
 const snap = () => JSON.stringify({ title: state.title, settings: state.settings, rounds: state.rounds }, (k, v) => (UI_ONLY.has(k) ? undefined : v)); // editable parts only
 const dirty = () => snap() !== baseline;
 /** The "unsaved changes" mark in the save bar, kept current while typing without redrawing the page. */
@@ -126,6 +126,12 @@ function runInfo(m) {
   const i = list.indexOf(m);
   return { n: run.end - run.start + 1, first: i === run.start, head: list[run.start] };
 }
+/** The themes of the set this question is in, in order; a blank one is null. */
+function setThemes(m) {
+  const list = state.rounds.find((r) => r.modules.includes(m))?.modules ?? [m], i = list.indexOf(m);
+  const run = runsOf(list).find((x) => i >= x.start && i <= x.end);
+  return list.slice(run.start, run.end + 1).map((x) => String(x.config.theme ?? "").trim() || null);
+}
 /** Every question in a confidence set offers the first question's values, so the values are typed once. */
 function syncRuns() {
   for (const r of state.rounds) for (const run of runsOf(r.modules)) {
@@ -226,6 +232,7 @@ function drop(toRound, toIndex) {
 const SEEN = {
   question: "Players see this on their phones and on the TV.",
   category: "Players see the category first, before they wager.",
+  theme: "Players see this on the slide before the set, and above the question.",
   options: "Players see these options in this order.",
   count: "Players get this many boxes to fill in.",
   catchall: "Players see one extra box below the others.",
@@ -309,6 +316,7 @@ const fieldRow = (m, f, extras) => {
   if (off) input.disabled = true;
   // Keep the bits that depend on this box current while typing, without redrawing (a redraw would take the cursor away).
   if (m.type === "multiple_choice" && f.key === "options") input.addEventListener("input", () => extras.picker.redraw());
+  if (m.type === "confidence" && f.key === "theme") { input.maxLength = 100; input.addEventListener("change", () => renderSoon()); } // the set's heading counts its themes
   if (f.key === "answers" && extras.chips) input.addEventListener("input", () => extras.chips.redraw());
   return h("div", { class: off ? "off" : "" }, labelled(f.label + (f.kind === "list" ? " (one per line)" : ""), f.help ? f.help[0].toUpperCase() + f.help.slice(1) + "." : null, SEEN[f.key]), input,
     f.key === "answers" ? extras.chips : null,
@@ -343,7 +351,7 @@ function tryBox(m) {
 // ---- preview: the question as a phone and the TV will show it ----
 function publicOf(m) {
   const c = m.config;
-  return { question: String(c.question ?? "").trim() || "(no question yet)", options: m.type === "multiple_choice" ? optionLines(m) : undefined,
+  return { question: String(c.question ?? "").trim() || "(no question yet)", theme: m.type === "confidence" ? String(c.theme ?? "").trim() || undefined : undefined, options: m.type === "multiple_choice" ? optionLines(m) : undefined,
     count: m.type === "nsome" ? Number(c.count || 3) : undefined, catchall: m.type === "nsome" ? !!c.catchall : undefined };
 }
 function previewBlock(r, i, m) {
@@ -372,8 +380,15 @@ function previewBlock(r, i, m) {
   const stake = m.type === "confidence" ? h("p", { class: "muted" }, `Plus a confidence value to spend: ${(c.poolValues ?? []).join(", ")}`)
     : m.type === "wager" ? h("p", { class: "muted" }, `Plus a wager from 0 to ${c.capByScore ? "their score" : c.maxWager || 20}`) : null;
   const jeopardy = m.type === "jeopardy" ? h("div", { class: "note" }, h("strong", {}, "First, before the question: "), `teams see only the category "${String(c.category ?? "").trim() || "(none yet)"}" and wager up to ${c.capByScore ? "their score" : c.maxWager || 20}. Then you press Show the question.`) : null;
+  // The first question of a set with themes is preceded by a slide, so the preview shows that too.
+  const themes = m.type === "confidence" && runInfo(m).first ? setThemes(m) : [];
+  const slide = () => introBlock({ round: it.round, section: it.section, intro: { themes, values: (c.poolValues ?? []).filter((v) => String(v).trim() !== "").map(Number).filter(Number.isFinite).sort((x, y) => y - x) } });
+  const intro = themes.some(Boolean) ? [h("div", { class: "note" }, h("strong", {}, "First, before the question: "), "teams see the themes of the whole set and the values. Then you press Start the set."),
+    h("div", { class: "frames" },
+      h("figure", { class: "phonefig" }, h("figcaption", {}, "The slide on a phone"), h("div", { class: "phone" }, slide())),
+      h("figure", { class: "tvfig" }, h("figcaption", {}, "The slide on the TV"), h("div", { class: "tvframe" }, h("div", { class: "tv" }, slide())), h("p", { class: "muted fitnote" })))] : null;
   return h("div", { class: "preview" },
-    jeopardy,
+    jeopardy, intro,
     h("div", { class: "frames" },
       h("figure", { class: "phonefig" }, h("figcaption", {}, "On a phone"), h("div", { class: "phone" }, block(), stake, input, h("button", { class: "primary", disabled: true }, "Lock in"))),
       h("figure", { class: "tvfig" }, h("figcaption", {}, "On the TV"), h("div", { class: "tvframe" }, h("div", { class: "tv" }, block(),
@@ -492,6 +507,7 @@ function card(r, i, m) {
   const bar = first && (isConf || inRun || named)
     ? h("div", { class: "runbar" }, h("strong", {}, isConf ? `Confidence set${secKey(m.section) ? ` · ${canon(m.section)}` : ""}` : canon(m.section)),
         h("span", { class: "muted" }, `${n} question${n === 1 ? "" : "s"}${isConf ? ` · values ${(m.config.poolValues ?? []).join(", ")}` : ""}`),
+        isConf ? h("span", { class: "muted" }, ((t) => t.every(Boolean) ? "Teams see the themes on a slide before the first question." : t.some(Boolean) ? `${t.filter(Boolean).length} of ${n} questions have a theme for the slide before the set.` : "No themes yet, so there is no slide before the set.")(setThemes(m))) : null,
         isConf ? runWarnings(head, n).map((w) => h("p", { class: "warnline" }, w)) : null,
         named ? h("p", { class: "warnline" }, n === 1 ? "This is an ordinary question with fixed points. To make a confidence set, tick at least two questions and press Confidence set."
           : "These are ordinary questions with fixed points, so teams cannot spend confidence values on them.") : null,
@@ -719,8 +735,8 @@ function makeSet(values) {
   for (let k = 2; beside.includes(secKey(name)); k++) name = `${base} ${k}`;
   for (const { item: m } of items) {
     if (m.type !== "confidence") m._points = m.config.points;
-    const { question, answers, funFact } = m.config;
-    Object.assign(m, { type: "confidence", section: name, config: { question, answers, ...(funFact ? { funFact } : {}), poolValues: [...values] } });
+    const { question, answers, funFact, theme = m._theme } = m.config;
+    Object.assign(m, { type: "confidence", section: name, config: { question, answers, ...(funFact ? { funFact } : {}), ...(theme ? { theme } : {}), poolValues: [...values] } });
   }
   finishSet(items, before, `Made a confidence set of ${n} questions.`);
 }
@@ -730,7 +746,8 @@ function unmakeSet() {
   const items = pickedPlaces().filter((x) => x.item.type === "confidence").map((x) => ({ ...x, was: { type: x.item.type, section: x.item.section, config: x.item.config } }));
   const before = allValues();
   items.forEach(({ item: m }, k) => {
-    const { question, answers, funFact, poolValues } = m.config;
+    const { question, answers, funFact, theme, poolValues } = m.config;
+    m._theme = theme; // kept in case it goes back into a set
     Object.assign(m, { type: "text_qa", section: undefined, config: { question, answers, ...(funFact ? { funFact } : {}), points: m._points ?? (Number(poolValues?.[k]) || 1) } });
   });
   finishSet(items, before, `${items.length === 1 ? "That is now an ordinary question" : `Those ${items.length} are now ordinary questions`} with fixed points.`);

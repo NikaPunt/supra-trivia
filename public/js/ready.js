@@ -27,6 +27,9 @@ function confidenceSets(round) {
   return sets;
 }
 
+/** The themes of a set's questions, in order, blank where there is none. */
+const setThemes = (round, s) => round.modules.slice(s.start, s.end + 1).map((m) => text(m.config?.theme));
+
 /** Section names that belong to confidence sets: the obvious ones, and any that a confidence question in this trivia uses. */
 export function isSetName(name, rounds = []) {
   const k = secKey(name);
@@ -81,6 +84,7 @@ export function roundSummary(round, settings) {
   }
   for (const s of confidenceSets(round)) {
     const values = (round.modules[s.start].config?.poolValues ?? []).map(Number).filter(Number.isFinite).sort((a, b) => b - a);
+    if (setThemes(round, s).some(Boolean)) seconds += 60; // the slide with the themes
     points += values.slice(0, s.end - s.start + 1).reduce((a, b) => a + b, 0);
   }
   if (round.modules.length) seconds += 120; // the scoreboard after the round
@@ -162,6 +166,7 @@ export function readiness(state) {
       : "The secret theme goes public at the end of the game, since there is only one round.") : null,
     themeOn ? "Theme bonuses are hidden and left out of every scoreboard until the theme goes public." : null,
     types.has("confidence") ? "In a confidence set, a team uses up a value once the question finishes, even if its answer was wrong. If a team skips a question, it keeps the value." : null,
+    rounds.some((r) => confidenceSets(r).some((s) => setThemes(r, s).some(Boolean))) ? "Before a confidence set with themes, teams see a slide with every theme and the values. The first question and its clock wait until you press Start the set." : null,
     types.has("wager") ? "In the final wager, a wrong answer loses the amount wagered, so scores can go down." : null,
     types.has("jeopardy") ? "In Final Jeopardy, teams wager after seeing only the category, and you press Show the question when you are ready. Scores can go down." : null,
     all.some((x) => x.m.type === "jeopardy" && x.m.config?.silentLoses !== false) ? "In Final Jeopardy, a team that wagers and then sends no answer loses its wager." : null,
@@ -198,6 +203,10 @@ export function readiness(state) {
       if (new Set(opts.map(normalize)).size < opts.length) warn(`${name} has two options that read the same.`, at);
       if (num(c.correct, 0) >= opts.length && opts.length) warn(`${name} has no correct option picked.`, at);
     }
+    if (m.type === "confidence" && text(c.theme)) {
+      const told = lines(c.answers).map(normalize).find((a) => a.length > 2 && ` ${normalize(c.theme)} `.includes(` ${a} `));
+      if (told) warn(`${name} ("${firstLine(m)}"): its theme, "${text(c.theme)}", contains the answer, and teams see the theme first.`, at);
+    }
     if (m.type === "jeopardy" && !text(c.category)) warn(`${name} (Final Jeopardy) has no category: that is all teams see while they wager.`, at);
   }
   rounds.forEach((round, r) => {
@@ -209,6 +218,8 @@ export function readiness(state) {
       const n = s.end - s.start + 1;
       const v = (round.modules[s.start].config?.poolValues ?? []).map(Number).filter(Number.isFinite).length;
       const at = { r, i: s.start };
+      const blank = setThemes(round, s).map((t, k) => (t ? 0 : s.start + k + 1)).filter(Boolean);
+      if (blank.length && blank.length < n) warn(`Round ${r + 1}, question${blank.length === 1 ? "" : "s"} ${blank.join(", ")}: the other questions in this confidence set have a theme for the slide before the set, but ${blank.length === 1 ? "this one does" : "these do"} not.`, { r, i: blank[0] - 1 });
       if (n === 1) warn(`Round ${r + 1}, question ${s.start + 1}: a confidence set with only one question gives nothing to choose between.`, at);
       else if (n > v) warn(`Round ${r + 1}, question ${s.start + 1}: this confidence set has ${n} questions but ${v} values, so the last ${n - v} can't bet anything.`, at);
     }

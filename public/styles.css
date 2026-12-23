@@ -765,3 +765,24 @@ button.chosen:not(.ok):not(.danger) { background: var(--accent); border-color: v
 @keyframes markring { 0% { box-shadow: 0 0 0 0 currentColor; } 100% { box-shadow: 0 0 0 0.7rem transparent; } }
 tr.justmarked .mark { animation: markpop 0.5s ease-out, markring 0.9s ease-out 0.1s; }
 @media (prefers-reduced-motion: reduce) { tr.justmarked .mark { animation: none; } }
+
+/* The slide before a confidence set: numbered themes, and the values as tokens. */
+.board .qtheme { font: 600 1rem/1.35 var(--body); color: var(--accent-text); margin: 0 0 0.6rem; overflow-wrap: anywhere; }
+.intro .themes { list-style: none; margin: 0 0 1rem; padding: 0; }
+.intro .themes li { display: flex; gap: 0.7em; align-items: baseline; padding: 0.4em 0; border-bottom: 1px solid var(--line); font: 500 1.2rem/1.35 var(--display); font-variation-settings: var(--vs-quiet); overflow-wrap: anywhere; }
+.intro .themes .num { flex: none; min-width: 1.2em; font-weight: 700; color: var(--accent-text); }
+.intro .themes .muted { font-size: inherit; margin: 0; }
+.intro .values { display: flex; flex-wrap: wrap; gap: 0.5em; align-items: center; margin: 0 0 0.7rem; }
+.intro .value { font: 700 1.1em/1 var(--display); font-variant-numeric: tabular-nums lining-nums; padding: 0.35em 0.6em; border: 1.5px solid var(--accent); border-radius: var(--radius); color: var(--text); }
+.intro p.muted { font: 400 1rem/1.45 var(--body); color: var(--text-2); }
+body.deck .board .qtheme { font-size: max(14px, clamp(1.2rem, 2vw, 2.1rem)); }
+body.deck .intro .themes li { font-size: clamp(1.6rem, 3vw, 3.2rem); }
+body.deck .intro .values { font-size: max(14px, clamp(1.2rem, 2.2vw, 2.4rem)); }
+body.deck .intro p.muted { font-size: max(13px, clamp(1.1rem, 1.7vw, 1.9rem)); }
+.preview .tv .board .qtheme { font-size: calc(26px * var(--s, 1)); }
+.preview .tv .intro .themes li { font-size: calc(38px * var(--s, 1)); }
+.preview .tv .intro .values { font-size: calc(28px * var(--s, 1)); }
+.preview .tv .intro p.muted { font-size: calc(22px * var(--s, 1)); }
+.preview .phone .intro .values > span:first-child { flex-basis: 100%; }
+@media (max-width: 640px) { .intro .values > span:first-child { flex-basis: 100%; } }
+.preview .frames + .frames { margin-top: 1.2rem; }

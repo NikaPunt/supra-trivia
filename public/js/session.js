@@ -1,5 +1,5 @@
 import { markGroups, markLabel } from "./layout.js";
-import { $, api, clock, connectionNote, describeAnswer, enterIfChanged, h, hostHeader, keepAwake, live, mount, questionBlock, revealBlock, stable, syncClock, timerOf } from "./common.js";
+import { $, api, clock, connectionNote, describeAnswer, enterIfChanged, h, hostHeader, keepAwake, live, mount, introBlock, questionBlock, revealBlock, stable, syncClock, timerOf } from "./common.js";
 await hostHeader($("#bar"));
 const id = new URLSearchParams(location.search).get("id");
 
@@ -29,6 +29,13 @@ function controls(s) {
     case "lobby":
       return h("div", { class: "steps" }, btn("Start the game", { action: "begin" }, "primary"), h("p", { class: "muted" }, `${live.length} at the table`));
     case "open": {
+      // Before a confidence set with themes: the slide is up, and nothing runs until the host starts the set.
+      if (s.item?.stage === "intro") {
+        return h("div", { class: "steps" },
+          h("div", { class: "row" }, btn("Start the set", { action: "startset" }, "primary")),
+          h("p", { class: "muted" }, "Teams are looking at the themes and the values. The first question and its clock start when you press this."),
+          undoNote(s));
+      }
       // Final Jeopardy, step one: players are wagering on the category alone.
       if (s.item?.stage === "wager") {
         const wagered = (s.wagers ?? []).filter((w) => w.wager !== null).length;
@@ -248,9 +255,9 @@ function render(s) {
     : tab === "outline" ? outlinePanel(s)
     : [
         controls(s),
-        it ? h("div", {}, h("div", { class: "eyebrow", style: "margin-top:1.1rem" }, `${it.label}${s.roundEnd ? " · last of round: the scoreboard shows on reveal" : ""}`), questionBlock(it, timerOf(s))) : null,
+        it ? h("div", {}, h("div", { class: "eyebrow", style: "margin-top:1.1rem" }, `${it.label}${s.roundEnd ? " · last of round: the scoreboard shows on reveal" : ""}`), it.stage === "intro" ? [introBlock(it), h("div", { class: "card" }, h("h2", {}, "The first question, which only you can see for now"), questionBlock(it, null))] : questionBlock(it, timerOf(s))) : null,
         it ? revealBlock(it) : null,
-        it ? (it.stage === "wager" ? wagersCard(s) : answersCard(s, it)) : null,
+        it && it.stage !== "intro" ? (it.stage === "wager" ? wagersCard(s) : answersCard(s, it)) : null,
       ];
   mount($("#app"),
     h("div", { class: "card row" }, h("div", {}, h("div", { class: "eyebrow" }, "Room code"), h("div", { class: "code" }, s.code)),
@@ -269,7 +276,7 @@ const anim = {};
 let lastRaw = "";
 let waiting = null; // a newer state, held back while the host is typing an amount
 const typing = () => { const a = document.activeElement; return a && a.tagName === "INPUT" && $("#app").contains(a) && a.value !== ""; };
-function draw(s) { lastRaw = stable(s); waiting = null; lastState = s; render(s); enterIfChanged(`${s.number}:${s.phase}:${tab}`, anim); }
+function draw(s) { lastRaw = stable(s); waiting = null; lastState = s; render(s); enterIfChanged(`${s.number}:${s.phase}:${s.item?.stage ?? ""}:${tab}`, anim); }
 document.addEventListener("focusout", () => setTimeout(() => { if (waiting && !typing()) draw(waiting); }, 0));
 const conn = connectionNote(4000);
 async function refresh() {

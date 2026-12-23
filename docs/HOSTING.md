@@ -27,6 +27,8 @@ Each question moves through four steps, always in this order, and the console on
 
 **Final Jeopardy** questions add one step at the start: players see only the category and place their wagers, you press **Show the question** when you are ready (the console says how many have wagered), and from then on it runs as above. The answer clock starts when the question is shown.
 
+**Confidence sets with themes** also add one step at the start: the TV and the phones show the theme of each question and the values to spend, and only you can see the first question. Read the themes out, then press **Start the set**. The first question and its clock start then. A set whose questions have no themes goes straight to its first question.
+
 ## Looking back
 - **All questions** (a fourth tab on the console) lists every question with its answer, in order, with the one being played highlighted and the finished ones marked Done. When a player asks what an earlier answer was, it is there; answers still to come are folded away until you open them.
 - **My answers** (on every player's phone, beside The game) lists that team's finished questions, newest first: what it said, whether it was right, the real answer when it was not, the points, and its total. It is a separate screen so it can never be mistaken for the live question, it shows only that team's own answers, and a question appears there once its answer is revealed.
