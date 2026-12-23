@@ -33,6 +33,8 @@ export interface ThemeGuess {
   text: string;
   /** Question number when the guess was made; earlier guesses are worth more. */
   atNumber: number;
+  /** When it was sent (epoch ms). Absent on guesses saved before the pace limit existed. */
+  at?: number;
   /** Which phone sent it, so teammates can see who guessed what. */
   device?: string;
   status: AnswerStatus;
@@ -73,6 +75,8 @@ export interface Game {
   deadline?: number | null;
   /** For a two-step question (Final Jeopardy): the host has shown the question, so players can answer. */
   clueShown?: boolean;
+  /** A confidence set with themes is being introduced: its themes and values are on screen, and its first question is not yet. */
+  setIntro?: boolean;
   /** For a two-step question: the wager each player has locked in on the category alone. Cleared with the question. */
   wagers?: Record<string, number>;
   /** The host has paused the open question: the clock is frozen and answers are refused. */
@@ -103,12 +107,44 @@ export interface Game {
   /** Bonus earned for guessing the theme; counts towards totals only once the theme is revealed. */
   themeBonus: Record<string, number>;
   history: { cursor: number; type: string; points: Record<string, number> }[];
+  /** What the last "Next question" changed, kept until the new question gets its first answer so the host can undo a slip. */
+  undo?: UndoPoint;
   createdAt: number;
   endedAt: number | null;
+  /** A practice run: two bot teams join, one always right and one always wrong, and answer when the host closes a question. */
+  practice?: { right: string; wrong: string };
+}
+
+/**
+ * Everything "Next question" finishes for the question it leaves: its answers and guesses, the points and pool values it banked,
+ * and (when moving into round two) the theme going public. Taken just before moving on and kept only until the new question
+ * has an answer, a guess or a wager, so putting it back never has to untangle anything players did afterwards.
+ */
+export interface UndoPoint {
+  cursor: number;
+  scores: Record<string, number>;
+  poolUsed: Game["poolUsed"];
+  answers: Answer[];
+  attempts: Record<string, number>;
+  guessLog: GuessEntry[];
+  wagers: Record<string, number>;
+  clueShown: boolean;
+  historyLen: number;
+  /** Set only when this step made the theme public; the theme state is put back only then. */
+  theme?: { guesses: ThemeGuess[]; bonus: Record<string, number> };
+}
+
+/** True when the host may take back the last "Next question": nothing has happened on the new question that would be lost. */
+export function canUndoNext(g: Game): boolean {
+  if (g.phase !== "open" || !g.undo) return false;
+  const it = currentItem(g);
+  if (!it) return false;
+  if (g.answers.length || (g.guessLog ?? []).length || Object.keys(g.wagers ?? {}).length) return false;
+  return !twoStepOf(it) || !g.clueShown; // a Final Jeopardy question the players have already seen is not taken back
 }
 
 export type Action =
-  | { action: "begin" | "close" | "reopen" | "reveal" | "next" | "end" | "theme_reveal" | "pause" | "resume" | "showclue" | "lock" | "unlock" }
+  | { action: "begin" | "close" | "reopen" | "reveal" | "next" | "end" | "theme_reveal" | "pause" | "resume" | "showclue" | "startset" | "lock" | "unlock" | "undo_next" }
   /** Clears a name's wrong-PIN lock, so its team can get back in at once. */
   | { action: "letin"; playerId: string }
   /** Gives the open question more time. */
@@ -124,7 +160,7 @@ export type Action =
  * which files them in their own table. Nothing here is ever sent to players.
  */
 export interface GameRecord {
-  kind: "question" | "theme";
+  kind: "question" | "theme" | "retract";
   at: number;
   data: Record<string, unknown>;
 }
@@ -155,7 +191,13 @@ export const MAX_JOINS = 400;
 export const GAME_VERSION = 2;
 /** Hard ceiling when a host picks "unlimited", so live state can never grow without bound. */
 export const UNLIMITED_CAP = 20;
-export const MAX_THEME_GUESSES = 5;
+/**
+ * Theme guesses are limited by pace, not by count: a team may send a few at a time and then must wait, so it can keep guessing
+ * all round but cannot spray the host with them. The ceiling only keeps the saved game a sensible size.
+ */
+export const THEME_BURST = 3;
+export const THEME_BURST_MS = 30_000;
+export const MAX_THEME_GUESSES = 40;
 /** This many wrong PINs in a row lock the name for PIN_LOCK_MS, not for good: a stranger must not be able to shut a team out. */
 export const MAX_PIN_FAILS = 10;
 export const PIN_LOCK_MS = 5 * 60 * 1000;
@@ -196,6 +238,22 @@ export function groupPos(g: Game): { n: number; of: number } {
   return { n: g.cursor - start + 1, of: end - start + 1 };
 }
 
+/**
+ * The slide before a confidence set: each question's theme in order, and the values to spend. Null unless the current question
+ * is the first of its set and at least one question in the set has a theme. Holds nothing of the questions or their answers.
+ */
+export function setIntroOf(g: Game): { themes: (string | null)[]; values: number[] } | null {
+  const all = items(g);
+  const cur = all[g.cursor];
+  if (!cur || cur.type !== "confidence") return null;
+  const same = (x: Item | undefined) => x?.type === "confidence" && x.roundIdx === cur.roundIdx && x.config.poolId === cur.config.poolId;
+  if (same(all[g.cursor - 1])) return null;
+  let end = g.cursor;
+  while (same(all[end + 1])) end++;
+  const themes = all.slice(g.cursor, end + 1).map((x) => String(x.config.theme ?? "").trim() || null);
+  return themes.some(Boolean) ? { themes, values: [...(cur.config.poolValues as number[])].sort((a, b) => b - a) } : null;
+}
+
 /** True when the current question is the last one of its round: the moment for a leaderboard. */
 export function isRoundEnd(g: Game): boolean {
   const all = items(g);
@@ -203,8 +261,20 @@ export function isRoundEnd(g: Game): boolean {
   return !!cur && all[g.cursor + 1]?.roundIdx !== cur.roundIdx;
 }
 
-export function newGame(o: { hostEmail: string; triviaId: string; title: string; rounds: Rounds; code: string; maxGuesses: number; timeLimit?: number; theme?: Theme }): Game {
+export function newGame(o: { hostEmail: string; triviaId: string; title: string; rounds: Rounds; code: string; maxGuesses: number; timeLimit?: number; theme?: Theme; practice?: boolean }): Game {
   if (items(o).length === 0) throw new GameError("this trivia has no questions yet");
+  const g = makeGame(o);
+  if (o.practice) {
+    g.title = `Practice: ${o.title}`.slice(0, 120);
+    g.practice = { right: joinPlayer(g, BOT_RIGHT).player.id, wrong: joinPlayer(g, BOT_WRONG).player.id };
+  }
+  return g;
+}
+
+export const BOT_RIGHT = "Bot Always Right";
+export const BOT_WRONG = "Bot Always Wrong";
+
+function makeGame(o: { hostEmail: string; triviaId: string; title: string; rounds: Rounds; code: string; maxGuesses: number; timeLimit?: number; theme?: Theme }): Game {
   return {
     v: GAME_VERSION, id: randomUUID(), code: o.code, hostEmail: o.hostEmail, triviaId: o.triviaId, title: o.title,
     rounds: o.rounds, maxGuesses: o.maxGuesses, timeLimit: o.timeLimit ?? 0, deadline: null, phase: "lobby", cursor: -1, players: [], answers: [], attempts: {}, guessLog: [],
@@ -280,6 +350,7 @@ export function submit(g: Game, playerId: string, value: unknown, device?: strin
   const p = g.players.find((x) => x.id === playerId);
   if (!p || p.kicked) throw new GameError("you are not in this session", 403);
   if (g.phase !== "open") throw new GameError("answers are closed", 409);
+  if (g.setIntro) throw new GameError("the set has not started yet", 409);
   if (g.paused) throw new GameError("the game is paused for a moment", 409);
   // The server closes the question when time runs out; this covers the instant before it does.
   if (g.deadline && Date.now() > g.deadline + 1500) throw new GameError("time is up", 409);
@@ -289,7 +360,13 @@ export function submit(g: Game, playerId: string, value: unknown, device?: strin
   // For Final Jeopardy the wager was locked in earlier and is kept here; whatever the phone sends for it is ignored.
   const input = mod.twoStep ? { text: (value as { text?: unknown } | null)?.text, wager: g.wagers?.[playerId] ?? 0 } : value;
   const parsed = mod.answerSchema.safeParse(input);
-  if (!parsed.success) throw new GameError("invalid answer");
+  if (!parsed.success) {
+    const custom = parsed.error.issues.find((i) => i.code === "custom");
+    throw new GameError(custom ? `Your answer ${custom.message}` : "invalid answer");
+  }
+
+  const refusal = mod.check?.(it.config, parsed.data);
+  if (refusal) throw new GameError(refusal);
 
   const st = stakeFor(g, it, playerId);
   if (st) {
@@ -324,12 +401,17 @@ export function setWager(g: Game, playerId: string, value: unknown): void {
   (g.wagers ??= {})[playerId] = value;
 }
 
+/** A list answer on one line: the items, then anything typed in the catch-all box. */
+const listText = (items: unknown, extra: unknown): string =>
+  (Array.isArray(items) ? items.join(", ") : "") + (typeof extra === "string" && extra ? `  (anything else: ${extra})` : "");
+
 /** An answer as a person would read it: the option's text for a choice, with any stake after it. */
 function answerText(it: Item, value: unknown): string {
   const mod = getModule(it.type)!;
   const v = (value ?? {}) as Record<string, unknown>;
   const raw = v[mod.input.key];
-  const main = mod.input.kind === "choice" ? String(it.config.options?.[raw as number] ?? raw) : String(raw ?? "");
+  const main = mod.input.kind === "choice" ? String(it.config.options?.[raw as number] ?? raw)
+    : mod.input.kind === "texts" ? listText(raw, v.extra) : String(raw ?? "");
   const stakeKey = mod.stake?.(it.config, [])?.key ?? (mod.twoStep ? "wager" : undefined);
   return stakeKey && v[stakeKey] !== undefined ? `${main} (stake ${String(v[stakeKey])})` : main;
 }
@@ -409,12 +491,20 @@ function finishItem(g: Game): void {
   g.guessLog = [];
   g.wagers = {};
   g.clueShown = false;
+  g.setIntro = false;
 }
 
 // ---- the secret overall theme ----
 
 /** Finding the theme is worth the same to everyone: no extra points for being early. */
 export const suggestedThemePoints = (bonus = 4) => bonus;
+
+/** How long this team must wait before its next theme guess: 0 when it may guess now. The whole team shares the pace, whatever phone a guess came from. */
+export function themeWaitMs(g: Game, playerId: string, now = Date.now()): number {
+  const recent = g.themeGuesses.filter((t) => t.playerId === playerId && typeof t.at === "number" && now - t.at < THEME_BURST_MS).map((t) => t.at!).sort((a, b) => a - b);
+  if (recent.length < THEME_BURST) return 0;
+  return recent[recent.length - THEME_BURST]! + THEME_BURST_MS - now;
+}
 
 export function submitTheme(g: Game, playerId: string, rawText: string, device?: string): void {
   const p = g.players.find((x) => x.id === playerId);
@@ -425,9 +515,11 @@ export function submitTheme(g: Game, playerId: string, rawText: string, device?:
   const text = rawText.trim().slice(0, 200);
   if (!text) throw new GameError("enter a guess");
   const mine = g.themeGuesses.filter((t) => t.playerId === playerId);
-  if (mine.length >= MAX_THEME_GUESSES) throw new GameError(`at most ${MAX_THEME_GUESSES} theme guesses each`, 429);
+  if (mine.length >= MAX_THEME_GUESSES) throw new GameError(`your team has used all ${MAX_THEME_GUESSES} theme guesses`, 429);
   if (mine.some((t) => normalize(t.text) === normalize(text))) throw new GameError("your team already guessed that");
-  g.themeGuesses.push({ id: randomUUID(), playerId, text, atNumber: g.cursor + 1, device, status: "pending", points: 0 });
+  const wait = themeWaitMs(g, playerId);
+  if (wait > 0) throw new GameError(`${THEME_BURST} theme guesses every ${THEME_BURST_MS / 1000} seconds. You can guess again in ${Math.ceil(wait / 1000)} seconds`, 429);
+  g.themeGuesses.push({ id: randomUUID(), playerId, text, atNumber: g.cursor + 1, at: Date.now(), device, status: "pending", points: 0 });
 }
 
 /** Approves waiting guesses that are the theme word for word, so a right guess is never lost because the host had not got to it. */
@@ -477,19 +569,62 @@ const secondsFor = (g: Game, it: Item) => it.timeLimit ?? g.timeLimit ?? 0;
 
 /** Starts the countdown for the question that has just opened. */
 const twoStepOf = (it: Item | null) => (it ? getModule(it.type)?.twoStep : undefined);
-/** True once players can see the question: always, except while a two-step question is waiting for its wagers. */
-const clueOpen = (g: Game) => !twoStepOf(currentItem(g)) || !!g.clueShown;
+/** True once players can see the question: always, except while a two-step question is waiting for its wagers or a confidence set is being introduced. */
+const clueOpen = (g: Game) => !g.setIntro && (!twoStepOf(currentItem(g)) || !!g.clueShown);
+
+// ---- practice runs ----
+
+/** What a bot sends: the first accepted answer, or a wrong one. */
+function sampleValue(it: Item, right: boolean): Record<string, unknown> {
+  const mod = getModule(it.type)!;
+  const c = it.config, k = mod.input.key;
+  switch (mod.input.kind) {
+    case "choice": return { [k]: right ? c.correct : (c.correct + 1) % c.options.length };
+    case "number": return { [k]: right ? c.value : c.value > 0 ? c.value - Math.max(1, Math.round(Math.abs(c.value) / 10)) : c.value + Math.max(1, Math.round(Math.abs(c.value) / 10)) };
+    case "texts": return { [k]: right ? c.answers.slice(0, c.count) : [c.answers[0], "no idea"] };
+    default: return { [k]: right ? c.answers[0] : "no idea" };
+  }
+}
+
+const bots = (g: Game) => (g.practice ? [{ id: g.practice.right, right: true }, { id: g.practice.wrong, right: false }] : [])
+  .filter((b) => g.players.some((p) => p.id === b.id && !p.kicked));
+
+/** Final Jeopardy in a practice run: each bot wagers a little just before the question is shown. */
+function botsWager(g: Game): void {
+  const it = currentItem(g);
+  if (!it) return;
+  for (const b of bots(g)) if (g.wagers?.[b.id] === undefined) {
+    try { setWager(g, b.id, Math.min(5, wagerMax(g, it, b.id))); } catch { /* a bot never stops the host */ }
+  }
+}
+
+/** In a practice run the bots answer at the last moment, when the host closes the question, so "Go back" still works until then. */
+function botsAnswer(g: Game): void {
+  const it = currentItem(g);
+  if (!it) return;
+  const deadline = g.deadline, paused = g.paused;
+  g.deadline = null; g.paused = false; // the host is closing anyway: let the bots in first
+  for (const b of bots(g)) {
+    if (g.answers.some((a) => a.playerId === b.id)) continue;
+    const v = sampleValue(it, b.right);
+    const st = stakeFor(g, it, b.id);
+    if (st) v[st.key] = st.options ? st.options[0] : Math.min(5, st.max ?? 0);
+    try { submit(g, b.id, v, "bot"); } catch { /* a bot never stops the host */ }
+  }
+  g.deadline = deadline; g.paused = paused;
+}
 
 /** Resets the per-question state for a question that has just opened. */
 function openItem(g: Game): void {
   g.clueShown = !twoStepOf(currentItem(g));
+  g.setIntro = !!setIntroOf(g);
   g.wagers = {};
   startTimer(g);
 }
 
 function startTimer(g: Game): void {
   const it = currentItem(g);
-  // A two-step question has no clock until its question is shown.
+  // A two-step question, or a set being introduced, has no clock until its question is shown.
   const s = it && clueOpen(g) ? secondsFor(g, it) : 0;
   g.deadline = s > 0 ? Date.now() + s * 1000 : null;
   g.paused = false;
@@ -502,6 +637,7 @@ const need = (ok: boolean, msg: string) => {
 };
 
 function finishGame(g: Game): void {
+  g.undo = undefined;
   g.deadline = null;
   revealTheme(g);
   g.phase = "ended";
@@ -519,7 +655,9 @@ export function act(g: Game, a: Action): void {
     // The order is a waterfall: open, close, reveal, next. Each step needs the one before it.
     case "close":
       need(g.phase === "open", "question is not open");
+      need(!g.setIntro, "start the set first");
       need(clueOpen(g), "show the question first");
+      if (g.practice) botsAnswer(g);
       g.phase = "closed";
       g.deadline = null;
       g.paused = false; // closing also ends a pause
@@ -529,8 +667,15 @@ export function act(g: Game, a: Action): void {
       need(g.phase === "open" && !!twoStepOf(currentItem(g)), "this question has no wager step");
       need(!g.clueShown, "the question is already shown");
       need(!g.paused, "resume first");
+      if (g.practice) botsWager(g);
       g.clueShown = true;
       startTimer(g); // the answer clock starts now
+      break;
+    // The themes of a confidence set have been read out: its first question opens and its clock starts.
+    case "startset":
+      need(g.phase === "open" && !!g.setIntro, "there is no set waiting to start");
+      g.setIntro = false;
+      startTimer(g);
       break;
     case "reopen":
       need(g.phase === "closed", "only a closed question can be reopened");
@@ -552,6 +697,7 @@ export function act(g: Game, a: Action): void {
     // Pause freezes the clock and refuses answers, for an interruption; resume carries on with the time that was left.
     case "pause":
       need(g.phase === "open", "only an open question can be paused");
+      need(!g.setIntro, "nothing is running yet: start the set first");
       need(!g.paused, "already paused");
       g.pausedLeft = g.deadline ? Math.max(0, g.deadline - Date.now()) : null;
       g.deadline = null;
@@ -567,6 +713,12 @@ export function act(g: Game, a: Action): void {
       need(g.phase === "revealed", g.phase === "open" || g.phase === "closed" ? "reveal the answer first" : "session is not running");
       // Going into round two, or finishing, makes the theme public.
       if ((items(g)[g.cursor + 1]?.roundIdx ?? Infinity) >= 1) needThemeGuessesMarked(g);
+      const before: UndoPoint = {
+        cursor: g.cursor, scores: structuredClone(g.scores), poolUsed: structuredClone(g.poolUsed), answers: structuredClone(g.answers),
+        attempts: structuredClone(g.attempts), guessLog: structuredClone(g.guessLog ?? []), wagers: structuredClone(g.wagers ?? {}),
+        clueShown: !!g.clueShown, historyLen: g.history.length,
+      };
+      const themeBefore = { guesses: structuredClone(g.themeGuesses), bonus: structuredClone(g.themeBonus), revealed: g.themeRevealed };
       finishItem(g);
       if (g.cursor + 1 < items(g).length) {
         g.cursor++;
@@ -574,8 +726,43 @@ export function act(g: Game, a: Action): void {
         openItem(g);
         // The theme is public from round two on, as in the first Tuesday trivia.
         if (items(g)[g.cursor]!.roundIdx >= 1) revealTheme(g);
-      } else finishGame(g);
+        if (g.themeRevealed && !themeBefore.revealed) before.theme = { guesses: themeBefore.guesses, bonus: themeBefore.bonus };
+        g.undo = before;
+      } else {
+        g.undo = undefined;
+        finishGame(g);
+      }
       break;
+    // Takes back a "Next question" pressed by mistake, while the new question has had nothing done to it.
+    case "undo_next": {
+      const u = g.undo;
+      need(!!u, "there is nothing to undo");
+      need(canUndoNext(g), "the new question already has answers, so it can no longer be taken back");
+      const gone = new Set(g.players.filter((p) => p.kicked).map((p) => p.id));
+      const keep = <T,>(o: Record<string, T>) => Object.fromEntries(Object.entries(o).filter(([id]) => !gone.has(id)));
+      g.history.length = u!.historyLen;
+      g.scores = keep(u!.scores);
+      g.poolUsed = Object.fromEntries(Object.entries(u!.poolUsed).map(([pool, byPlayer]) => [pool, keep(byPlayer)]));
+      g.answers = u!.answers.filter((x) => !gone.has(x.playerId));
+      g.attempts = keep(u!.attempts);
+      g.guessLog = u!.guessLog.filter((x) => !gone.has(x.playerId));
+      g.wagers = keep(u!.wagers);
+      g.clueShown = u!.clueShown;
+      g.setIntro = false; // the question gone back to was already on its answer
+      if (u!.theme) {
+        g.themeRevealed = false;
+        g.themeGuesses = u!.theme.guesses.filter((x) => !gone.has(x.playerId));
+        g.themeBonus = keep(u!.theme.bonus);
+      }
+      file(g, "retract", { number: u!.cursor + 1, theme: !!u!.theme });
+      g.cursor = u!.cursor;
+      g.phase = "revealed";
+      g.deadline = null;
+      g.paused = false;
+      g.pausedLeft = null;
+      g.undo = undefined;
+      break;
+    }
     case "end":
       need(g.phase !== "ended", "already ended");
       if (inPlay(g)) finishItem(g);
@@ -671,8 +858,10 @@ function itemMeta(g: Game, full: boolean, playerId?: string) {
     stakeKey: mod.stake?.(it.config, [])?.key ?? (mod.twoStep ? "wager" : undefined),
     // Two-step questions: "wager" until the host shows the question, then "clue".
     ...(mod.twoStep ? { stage: shown ? "clue" : "wager", wagerMax: playerId ? wagerMax(g, it, playerId) : mod.twoStep.max(it.config) } : {}),
+    // The slide before a confidence set: themes and values only, until the host starts the set.
+    ...(g.setIntro ? { stage: "intro", intro: setIntroOf(g) } : {}),
     // The host always sees the whole question; everyone else sees it only once it has been shown.
-    public: mod.publicView(it.config, full || shown),
+    public: g.setIntro && !full ? { question: "" } : mod.publicView(it.config, full || shown),
     ...(revealed ? { solution: mod.solution(it.config), funFact: it.config.funFact } : {}),
     ...(full ? { config: it.config, points: mod.points(it.config), maxGuesses: it.maxGuesses ?? null } : {}),
   };
@@ -697,13 +886,16 @@ function guessesLeft(g: Game, playerId: string): number | null {
   return it && limit > 0 ? Math.max(0, limit - (g.attempts[playerId] ?? 0)) : null;
 }
 
+/** Teams listed on the projector's scoreboard; phones show the top 10. */
+export const DECK_BOARD_ROWS = 24;
+
 const themePublic = (g: Game) =>
   g.theme ? { hint: g.theme.hint, revealed: g.themeRevealed, ...(g.themeRevealed ? { secret: g.theme.secret, formal: g.theme.formal } : {}) } : null;
 
 export function playerView(g: Game, playerId: string, device?: string) {
   const board = showBoard(g) ? ranking(g, g.phase === "revealed") : null;
   const it = currentItem(g);
-  const st = it && inPlay(g) ? stakeFor(g, it, playerId) : undefined;
+  const st = it && inPlay(g) && !g.setIntro ? stakeFor(g, it, playerId) : undefined;
   const mine = g.themeGuesses.filter((t) => t.playerId === playerId);
   return {
     ...base(g),
@@ -729,8 +921,11 @@ export function playerView(g: Game, playerId: string, device?: string) {
     theme: g.theme && {
       ...themePublic(g),
       // Oldest first. The team shares one allowance, so every phone sees every guess; `you` marks the ones sent from this phone.
-      myGuesses: mine.map((t) => ({ text: t.text, you: !!device && t.device === device })),
+      // `struck` is set only when the host marked the guess wrong; a right guess and one not yet looked at read the same, so nothing about the theme leaks.
+      myGuesses: mine.map((t) => ({ text: t.text, you: !!device && t.device === device, struck: t.status === "rejected" })),
       guessesLeft: g.themeRevealed ? 0 : MAX_THEME_GUESSES - mine.length,
+      // Milliseconds until this team may send another theme guess (0 = now), so every phone shows the same short wait.
+      waitMs: g.themeRevealed ? 0 : themeWaitMs(g, playerId),
       myBonus: g.themeRevealed ? (g.themeBonus[playerId] ?? 0) : null,
     },
     leaderboard: board?.slice(0, 10).map((r) => ({ nickname: r.nickname, points: r.points, me: r.id === playerId })) ?? null,
@@ -746,7 +941,8 @@ export function deckView(g: Game) {
     theme: themePublic(g),
     answered: new Set(g.answers.map((a) => a.playerId)).size,
     wagered: g.players.filter((p) => !p.kicked && g.wagers?.[p.id] !== undefined).length,
-    leaderboard: board?.slice(0, 10).map((r) => ({ nickname: r.nickname, points: r.points })) ?? null,
+    // The big screen has room for more than a phone does.
+    leaderboard: board?.slice(0, DECK_BOARD_ROWS).map((r) => ({ nickname: r.nickname, points: r.points })) ?? null,
   };
 }
 
@@ -759,8 +955,10 @@ export function hostView(g: Game) {
     ...base(g),
     id: g.id,
     hostEmail: g.hostEmail,
+    practice: !!g.practice,
     maxGuesses: g.maxGuesses,
     locked: !!g.locked,
+    canUndo: canUndoNext(g),
     // Teams that wagered and sent no answer, and what that costs them (Final Jeopardy with the rule on).
     forfeits: [...forfeits(g)].map(([pid, lost]) => ({ nickname: nick.get(pid) ?? "?", lost })),
     item: itemMeta(g, true),
@@ -768,7 +966,7 @@ export function hostView(g: Game) {
     wagers: twoStepOf(it) ? g.players.filter((p) => !p.kicked).map((p) => ({ nickname: p.nickname, wager: g.wagers?.[p.id] ?? null })) : null,
     playerList: g.players.map((p) => ({ id: p.id, nickname: p.nickname, kicked: p.kicked, answered: answered.has(p.id), hasPin: !!p.pin, pinLocked: (p.pinLockedUntil ?? 0) > Date.now() })),
     answers: g.answers.map((a) => ({
-      id: a.id, playerId: a.playerId, nickname: nick.get(a.playerId) ?? "?", value: a.value, status: a.status, points: a.points,
+      id: a.id, playerId: a.playerId, nickname: nick.get(a.playerId) ?? "?", value: a.value, status: a.status, points: a.points, at: a.at, marked: !!a.marked,
       // What each button awards. Stakes make "Right" and "Wrong" depend on the answer.
       full: mod!.fullPoints?.(it!.config, a.value) ?? mod!.points(it!.config),
       wrong: mod!.wrongPoints?.(it!.config, a.value) ?? 0,
@@ -784,6 +982,76 @@ export function hostView(g: Game) {
     },
     leaderboard: ranking(g, g.phase === "revealed").map((r) => ({ id: r.id, nickname: r.nickname, points: r.points })),
   };
+}
+
+// ---- the whole night at a glance ----
+
+/** Every question with its answer and whether it is behind us, current, or still to come: the host's list for telling players what an earlier answer was. */
+export function outline(g: Game) {
+  return {
+    code: g.code, title: g.title, phase: g.phase, current: g.phase === "lobby" ? 0 : g.cursor + 1, total: items(g).length,
+    questions: items(g).map((it, i) => {
+      const mod = getModule(it.type)!;
+      const status = g.phase === "ended" || i < g.cursor ? "done" : g.phase !== "lobby" && i === g.cursor ? "current" : "upcoming";
+      const others: unknown = it.config.answers;
+      return {
+        number: i + 1, round: it.roundTitle, section: it.section ?? null, type: it.type, label: mod.label, status,
+        question: String(mod.publicView(it.config, true).question ?? ""),
+        answer: mod.solution(it.config),
+        // Other spellings the question accepts, when it has a list.
+        alsoAccepts: Array.isArray(others) ? others.slice(1).map(String) : [],
+        revealed: status === "done" || (status === "current" && g.phase === "revealed"),
+      };
+    }),
+  };
+}
+
+/**
+ * One team's finished questions for its own "My answers" tab: what it answered, what it earned, and the real answer when it
+ * did not get it right. Built from the permanent record of finished questions, so it only ever holds this team's own entries
+ * and never an answer that has not been revealed.
+ */
+export function playerHistory(g: Game, playerId: string, records: { kind: string; data: any }[]) {
+  const me = g.players.find((p) => p.id === playerId)?.nickname ?? "";
+  const rows = records
+    .filter((r) => r.kind === "question")
+    .map((r) => {
+      const d = r.data;
+      const mine = (d.answers as { team: string; answer: string; points: number; marked?: boolean }[]).find((a) => a.team === me);
+      const points: number = d.points?.[me] ?? 0;
+      const lost: number | undefined = d.forfeits?.[me];
+      const stake = !!getModule(d.type)?.stake || !!getModule(d.type)?.twoStep;
+      const right = points > 0;
+      const partial = right && !stake && (!!mine?.marked || !!getModule(d.type)?.partialCredit) && points < d.worth;
+      return {
+        number: d.number as number, round: d.round as string, section: (d.section ?? null) as string | null, question: d.question as string,
+        yourAnswer: mine?.answer ?? null,
+        points,
+        result: right ? (partial ? "partial" : "right") : mine ? "wrong" : "none",
+        // The real answer, only when the team did not get the whole thing.
+        solution: right && !partial ? null : (d.solution as string),
+        ...(lost ? { lostWager: lost } : {}),
+      };
+    });
+  // The question on screen counts as soon as its answer is revealed, so this total always agrees with the scoreboard.
+  const it = currentItem(g);
+  if (g.phase === "revealed" && it && !rows.some((r) => r.number === g.cursor + 1)) {
+    const mod = getModule(it.type)!;
+    const mine = g.answers.find((a) => a.playerId === playerId);
+    const points = itemPoints(g).get(playerId) ?? 0;
+    const lost = forfeits(g).get(playerId);
+    const stake = !!mod.stake || !!mod.twoStep;
+    const right = points > 0;
+    const partial = right && !stake && (!!mine?.marked || !!mod.partialCredit) && points < mod.points(it.config);
+    rows.push({
+      number: g.cursor + 1, round: it.roundTitle, section: it.section ?? null, question: String(mod.publicView(it.config, true).question ?? ""),
+      yourAnswer: mine ? answerText(it, mine.value) : null, points, result: right ? (partial ? "partial" : "right") : mine ? "wrong" : "none",
+      solution: right && !partial ? null : mod.solution(it.config), ...(lost ? { lostWager: lost } : {}),
+    } as (typeof rows)[number]);
+  }
+  const bonus = g.themeRevealed ? (g.themeBonus[playerId] ?? 0) : 0;
+  const questions = rows.reduce((t, r) => t + r.points, 0);
+  return { me, rows, themeBonus: bonus, total: questions + bonus };
 }
 
 // ---- loading stored games ----
@@ -828,11 +1096,15 @@ export function reviveGame(raw: unknown): Game {
   if (!isObj(g.themeBonus)) g.themeBonus = {};
   if (!isObj(g.wagers)) g.wagers = {};
   if (!isObj(g.theme)) g.theme = null;
+  if (!isObj(g.undo)) delete g.undo;
+  if (g.practice !== undefined && !isObj(g.practice)) delete g.practice;
   g.themeRevealed = !!g.themeRevealed;
   if (typeof g.createdAt !== "number") g.createdAt = 0;
   if (typeof g.endedAt !== "number") g.endedAt = null;
   // Games from before two-step questions had no such flag; for every other question the clue is always showing.
   if (g.clueShown === undefined && g.phase !== "lobby" && g.phase !== "ended") g.clueShown = !twoStepOf(currentItem(g));
+  // Games from before sets were introduced carry on at the question they were on.
+  g.setIntro = g.setIntro === true && g.phase === "open" && !!setIntroOf(g);
   g.v = GAME_VERSION;
   return g;
 }

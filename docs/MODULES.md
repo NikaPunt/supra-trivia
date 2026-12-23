@@ -17,6 +17,7 @@ The header above a question reads `Round 1: Hodgepodge · 1/6`. The count is ove
 | **Closest number** (`numeric_closest`) | The closest guess wins, ties share. The classic tie-breaking **Separator** ("closest without going over" style triangulation) |
 | **Confidence set** (`confidence`) | A run of confidence questions in the same section shares one list of values (e.g. 8, 6, 4, 2). Each player spends each value once, on the question they feel surest about. Right earns the value. See [Confidence sets](#confidence-sets-and-sections) |
 | **Final wager (non-Jeopardy)** (`wager`) | Players see the question and send an answer and a wager together, up to a maximum. Right wins the wager, wrong loses it |
+| **N-some** (`nsome`) | Players list a set number of things (a threesome is three), in one box each, sent together. Each right item earns the points you set (default 1), with a bonus (default 2) when all are right, so a threesome is worth 5. Order and repeats do not matter. Turn on **Add a box for anything else** (off by default) for a catch-all box that never scores by itself: you read it and award points by hand |
 | **Final Jeopardy** (`jeopardy`) | The same scoring, but the wager comes first, before anyone sees the question. Players see only the **category** and lock in a wager (they can change it until you show the question); then you press **Show the question**, the answer clock starts, and they answer. The wager is kept by the server, so it cannot be altered once the question is up |
 
 The **secret overall theme** is not a question type: it is a setting of the whole trivia (see [SCORING.md](SCORING.md)).
@@ -47,7 +48,10 @@ The builder is generic: it reads `fields` from `/api/modules`, so drag-and-drop,
 A confidence set is **a run of confidence questions in a row, in the same round, with the same section name**. They share one list of values, each spendable once per team. There is no separate "pool name":
 - A **different section name**, a **question of another type** in between, or a **new round** starts a new set. Two sets named "Confidence Set" with a question between them are two independent sets.
 - The values are typed once, on the first question of the set. The rest show them read-only.
+- **Themes.** Each question can have a theme of its own ("US presidents"), up to 100 characters. When any question in a set has one, the TV and the phones show a slide with every theme, in order, and the values before the first question opens, so teams can plan. A question's theme also shows above it while it is played. Leave every theme in the set blank and there is no slide. This is not the trivia's secret theme, which is a setting of the whole night.
 - A new Confidence block joins the one before it, or starts a section called "Confidence Set".
+- **From questions you already have:** tick them in the builder, press **Confidence set** and check the values. They become confidence questions side by side, where the first one was, and the values replace their points. Only Question and answer questions can be turned into a set (2 to 10 of them). The same form turns them back.
+- Giving ordinary questions the section name "Confidence Set" does not make a set: they keep their fixed points. The builder points this out and offers to make a real one.
 
 Foolproofing section names, which also keeps the "1/6" numbering from splitting:
 - The Section box is a dropdown of the sections already in the trivia, plus **New section…**.

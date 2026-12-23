@@ -1,10 +1,10 @@
-import { $, api, enterIfChanged, h, keepAwake, live, mount, questionBlock, revealBlock, scene, art, scoreSign, stable, syncClock, themeNote, timerOf } from "./common.js";
+import { $, api, connectionNote, enterIfChanged, h, keepAwake, live, mount, introBlock, questionBlock, revealBlock, scene, art, scoreSign, stable, syncClock, themeNote, timerOf } from "./common.js";
 const id = new URLSearchParams(location.search).get("id");
 // The projector scales with the screen, so a 4K display is not a small column on a big black field.
 document.documentElement.classList.add("deck");
 
 function board(s) {
-  return s.leaderboard ? scoreSign(s.phase === "ended" ? "Final scores" : "Scores after this round", s.leaderboard, { ended: s.phase === "ended" }) : null;
+  return s.leaderboard ? scoreSign(s.phase === "ended" ? "Final scores" : "Scores after this round", s.leaderboard, { ended: s.phase === "ended", deck: true }) : null;
 }
 
 const foot = (s) => h("div", { class: "ft" }, h("span", {}, `Join at ${location.host}`), h("span", {}, `Room ${s.code}`));
@@ -15,9 +15,17 @@ function render(s) {
     return mount($("#app"), art("tamada", { size: "wide" }), h("div", { class: "toast" }, h("span", { class: "geo" }, "გაუმარჯოს!"), h("span", { class: "plain" }, "Thanks for playing!")), themeNote(s.theme), board(s), foot(s));
   }
   const it = s.item;
+  if (it.stage === "intro") return mount($("#app"), introBlock(it), themeNote(s.theme), foot(s));
+  // After a round the scores are what the room is looking at: the question gives way to a single line with its answer.
+  if (s.leaderboard && s.phase === "revealed") {
+    return mount($("#app"),
+      h("p", { class: "recap" }, h("span", { class: "muted" }, `${it.round} · the last answer: `), h("strong", {}, it.solution ?? "")),
+      board(s), foot(s));
+  }
   mount($("#app"),
     questionBlock(it, timerOf(s)),
     s.paused ? h("div", { class: "paused-banner" }, art("bear", { size: "thumb" }), h("span", {}, "Paused")) : null,
+    it.public.count ? h("p", { class: "muted" }, `List ${it.public.count} things${it.public.catchall ? ", plus anything else you like" : ""}.`) : null,
     it.public.options ? h("ol", {}, it.public.options.map((o) => h("li", {}, o))) : null,
     s.phase === "revealed" ? revealBlock(it) : h("p", { class: "muted" }, s.phase === "closed" ? "Answers closed" : it.stage === "wager" ? `${s.wagered}/${s.players} wagered` : `${s.answered}/${s.players} locked in`),
     themeNote(s.theme), board(s), foot(s));
@@ -25,16 +33,25 @@ function render(s) {
 
 const anim = {};
 let lastRaw = "";
+const conn = connectionNote(8000); // the TV is in front of the room: say nothing at all for a blip
+let drawn = false;
 async function refresh() {
   try {
     const s = await api(`/api/sessions/${id}/deck`);
+    conn.ok();
     syncClock(s.timer);
     const raw = stable(s);
     if (raw === lastRaw) return; // nothing changed: leave the screen alone
     lastRaw = raw;
     render(s);
-    enterIfChanged(`${s.number}:${s.phase}`, anim);
-  } catch (e) { mount($("#app"), h("p", { class: "err" }, e.message)); }
+    drawn = true;
+    enterIfChanged(`${s.number}:${s.phase}:${s.item?.stage ?? ""}`, anim);
+  } catch (e) {
+    if (e.status === 401) { location.href = "/auth/login"; return; }
+    lastRaw = ""; setTimeout(refresh, 3000); // forget what was drawn so the next good fetch redraws, and try again soon
+    // The screen stays as it was; the room sees a small note only if the trouble goes on.
+    if (drawn) conn.failed(); else mount($("#app"), h("p", { class: "err" }, e.message));
+  }
 }
 refresh();
 live(`/api/sessions/${id}/events`, refresh);

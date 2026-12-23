@@ -6,8 +6,9 @@ import { numericClosest } from "./numeric_closest.js";
 import { confidence } from "./confidence.js";
 import { wager } from "./wager.js";
 import { jeopardy } from "./jeopardy.js";
+import { nsome } from "./nsome.js";
 
-export const modules: TriviaModule[] = [textQa, multipleChoice, numericClosest, confidence, wager, jeopardy];
+export const modules: TriviaModule[] = [textQa, multipleChoice, numericClosest, confidence, wager, jeopardy, nsome];
 const byType = new Map(modules.map((m) => [m.type, m]));
 export const getModule = (type: string) => byType.get(type);
 
@@ -41,12 +42,16 @@ const moduleInstance = z
   .transform((m, ctx) => {
     const mod = getModule(m.type);
     if (!mod) {
-      ctx.addIssue({ code: "custom", message: `unknown module type: ${m.type}` });
+      ctx.addIssue({ code: "custom", message: `unknown question type: ${m.type}`, path: ["type"] });
       return z.NEVER;
     }
     const parsed = mod.configSchema.safeParse(upgradeLegacy(m.type, m.config));
     if (!parsed.success) {
-      ctx.addIssue({ code: "custom", message: `${m.type}: ${parsed.error.message}` });
+      // One issue per box, placed at that box, so the host can be told exactly which question and which box.
+      for (const i of parsed.error.issues) {
+        const x = i as { code: string; origin?: string; minimum?: unknown; maximum?: unknown };
+        ctx.addIssue({ code: "custom", message: i.message, path: ["config", ...i.path], params: { zod: x.code, origin: x.origin, minimum: x.minimum, maximum: x.maximum } });
+      }
       return z.NEVER;
     }
     return { type: m.type, config: parsed.data, section: m.section, maxGuesses: m.maxGuesses, timeLimit: m.timeLimit };
@@ -99,8 +104,8 @@ export const themeSchema = z.object({
   hint: z.string().max(300).default(""),
   /** The full explanation shown when the theme is revealed. */
   formal: z.string().max(600).default(""),
-  /** Points for finding the theme. The same for everyone, however early they guessed. */
-  bonus: z.number().min(0.5).max(100).multipleOf(0.5).default(4),
+  /** Points for finding the theme. The same for everyone, however early they guessed. Up to what a question can be worth. */
+  bonus: z.number().min(0.5).max(1000).multipleOf(0.5).default(4),
 });
 
 export const settingsSchema = z.object({

@@ -1,19 +1,21 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import type { Ctx } from "./context.js";
-import { GameError, act, deckView, hostView, items, newGame, type Game } from "./game.js";
+import { GameError, act, deckView, hostView, items, newGame, outline, type Game } from "./game.js";
 import { roundsSchema, settingsSchema } from "./modules/index.js";
 
 const id = z.object({ id: z.uuid() });
+/** Only a guard against absurd numbers: the game itself limits a mark to twice what the question (at most an N-some of 11,000) or the theme is worth. */
+const MARK_MAX = 25_000;
 const actionSchema = z.union([
-  z.object({ action: z.enum(["begin", "close", "reopen", "reveal", "next", "end", "theme_reveal", "pause", "resume", "showclue", "lock", "unlock"]) }),
+  z.object({ action: z.enum(["begin", "close", "reopen", "reveal", "next", "end", "theme_reveal", "pause", "resume", "showclue", "startset", "lock", "unlock", "undo_next"]) }),
   z.object({ action: z.enum(["kick", "letin"]), playerId: z.uuid() }),
   z.object({ action: z.literal("extend"), seconds: z.number().int().min(5).max(600).optional() }),
-  z.object({ action: z.literal("review"), answerId: z.uuid(), points: z.number().min(-1000).max(1000).multipleOf(0.5) }),
-  z.object({ action: z.literal("theme_review"), guessId: z.uuid(), points: z.number().min(0).max(1000).multipleOf(0.5) }),
+  z.object({ action: z.literal("review"), answerId: z.uuid(), points: z.number().min(-MARK_MAX).max(MARK_MAX).multipleOf(0.5) }),
+  z.object({ action: z.literal("theme_review"), guessId: z.uuid(), points: z.number().min(0).max(MARK_MAX).multipleOf(0.5) }),
 ]);
 const MAX_ACTIVE_PER_HOST = 5;
-const MILESTONES = new Set(["begin", "end", "kick", "lock", "unlock", "letin", "theme_reveal"]);
+const MILESTONES = new Set(["begin", "end", "kick", "lock", "unlock", "letin", "theme_reveal", "undo_next"]);
 
 const sessionSettings = (raw: string) => {
   const s = settingsSchema.parse(JSON.parse(raw));
@@ -74,10 +76,11 @@ export function registerSessionRoutes(
     if (!row) return reply.code(404).send({ error: "not found" });
     const u = req.host_session!;
     if (store.activeCountFor(u.email) >= MAX_ACTIVE_PER_HOST) return reply.code(429).send({ error: `at most ${MAX_ACTIVE_PER_HOST} active sessions` });
+    const practice = (req.body as { practice?: unknown } | undefined)?.practice === true;
     try {
-      const g = newGame({ hostEmail: u.email, triviaId: row.id, title: row.title, rounds: roundsSchema.parse(JSON.parse(row.rounds)), code: store.newCode(), ...sessionSettings(row.settings) });
+      const g = newGame({ hostEmail: u.email, triviaId: row.id, title: row.title, rounds: roundsSchema.parse(JSON.parse(row.rounds)), code: store.newCode(), ...sessionSettings(row.settings), practice });
       store.save(g);
-      audit(req, "session.create", `session:${g.id}`, { code: g.code, title: g.title, trivia: row.id, ...(row.host_email !== u.email ? { owner: row.host_email, others: true } : {}) });
+      audit(req, "session.create", `session:${g.id}`, { code: g.code, title: g.title, trivia: row.id, ...(practice ? { practice: true } : {}), ...(row.host_email !== u.email ? { owner: row.host_email, others: true } : {}) });
       return reply.code(201).send({ id: g.id, code: g.code });
     } catch (e) {
       if (e instanceof GameError) return reply.code(e.status).send({ error: e.message });
@@ -91,12 +94,17 @@ export function registerSessionRoutes(
     return store
       .list()
       .filter((g) => all || g.hostEmail === u.email)
-      .map((g) => ({ id: g.id, code: g.code, title: g.title, phase: g.phase, host: g.hostEmail, players: g.players, createdAt: g.createdAt }));
+      .map((g) => ({ id: g.id, code: g.code, title: g.title, practice: !!(g as { practice?: unknown }).practice, phase: g.phase, host: g.hostEmail, players: g.players, createdAt: g.createdAt }));
   });
 
   app.get("/api/sessions/:id", { preHandler: requireHost }, async (req, reply) => {
     const g = manage(req, reply);
     return g ? { ...hostView(g), you: req.host_session!.email } : undefined;
+  });
+
+  app.get("/api/sessions/:id/outline", { preHandler: requireHost }, async (req, reply) => {
+    const g = manage(req, reply);
+    return g ? outline(g) : undefined;
   });
 
   app.get("/api/sessions/:id/deck", { preHandler: requireHost }, async (req, reply) => {

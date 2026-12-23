@@ -1,3 +1,4 @@
+import { connectionWatch, deckGrid } from "./layout.js";
 import { HORN_MARK, art } from "./art.js";
 export { art };
 
@@ -39,7 +40,7 @@ export async function api(path, { method = "GET", body } = {}) {
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw Object.assign(new Error(data.error || `error ${res.status}`), { status: res.status, conflict: !!data.conflict });
+  if (!res.ok) throw Object.assign(new Error(data.error || `error ${res.status}`), { status: res.status, conflict: !!data.conflict, gone: !!data.gone, problems: Array.isArray(data.problems) ? data.problems : null });
   return data;
 }
 
@@ -55,6 +56,7 @@ export function live(url, refresh) {
     es = new EventSource(url);
     es.addEventListener("changed", () => { lastBeat = Date.now(); kick(); });
     es.addEventListener("ping", () => { lastBeat = Date.now(); });
+    es.addEventListener("gone", () => { es.close(); refresh(); }); // not at a table: the page's own fetch says so and leaves
     es.addEventListener("open", () => kick()); // catch up after a (re)connect; only a real ping or change counts as proof the stream delivers
     es.addEventListener("error", () => { if (es.readyState === 2) setTimeout(connect, 3000); });
   };
@@ -78,7 +80,8 @@ export function enterIfChanged(key, state) {
 /** What a player answered, with any stake (confidence points, wager) appended. */
 export function describeAnswer(item, value) {
   const v = value?.[item.input.key];
-  const text = item.input.kind === "choice" ? (item.public.options?.[v] ?? "?") : String(v);
+  const text = item.input.kind === "choice" ? (item.public.options?.[v] ?? "?")
+    : item.input.kind === "texts" ? (Array.isArray(v) ? v.join(", ") : "") + (value?.extra ? `  (anything else: ${value.extra})` : "") : String(v);
   const stake = item.stakeKey ? value?.[item.stakeKey] : undefined;
   return stake === undefined ? text : `${text}  (stake ${stake})`;
 }
@@ -131,7 +134,20 @@ export function questionBlock(it, timer) {
   const paras = String(it.public.question).split(/\n+/).map((t) => t.trim()).filter(Boolean);
   return h("section", { class: "board" },
     h("div", { class: "where" }, h("span", {}, where, h("span", {}, ` · ${it.pos.n}/${it.pos.of}`)), clockEl(timer)),
+    it.public.theme ? h("div", { class: "qtheme" }, `Theme: ${it.public.theme}`) : null,
     paras.map((t, i) => h("p", { class: paras.length > 1 && i === paras.length - 1 ? "ask" : "" }, t)));
+}
+
+/** The slide before a confidence set: the theme of each question in order, and the values to spend. The questions come after it. */
+export function introBlock(it) {
+  const { themes, values } = it.intro;
+  const n = themes.length;
+  return h("section", { class: "board intro" },
+    h("div", { class: "where" }, h("span", {}, `${it.round}${it.section ? `: ${it.section}` : ""}`)),
+    h("p", { class: "ask" }, n === 1 ? "The next question is a confidence question." : `The next ${n} questions are a confidence set.`),
+    h("ol", { class: "themes" }, themes.map((t, i) => h("li", {}, h("span", { class: "num" }, String(i + 1)), t ? h("span", {}, t) : h("span", { class: "muted" }, "The theme of this one is not given.")))),
+    h("div", { class: "values" }, h("span", {}, "Values to spend:"), values.map((v) => h("span", { class: "value" }, String(v)))),
+    h("p", { class: "muted" }, "Put a value on each answer. Each value can be used once, and a right answer earns it."));
 }
 
 /**
@@ -237,8 +253,11 @@ export async function hostHeader(el, { requireHost = true } = {}) {
  * A scoreboard painted on a hanging sign: the rank in a medallion, the team's name, the points. After the last
  * question the winner gets the wine horn. `rows` are { nickname, points, me? } in rank order.
  */
-export function scoreSign(title, rows, { ended = false, extra = null } = {}) {
-  return h("div", { class: "card sign" },
+export function scoreSign(title, rows, { ended = false, extra = null, deck = false } = {}) {
+  // On the projector the board is the whole screen: long lists flow into columns and the text size follows the number of rows per column.
+  const grid = deckGrid(rows.length);
+  const style = deck ? `--cols:${grid.cols};--rows:${grid.rows}` : undefined;
+  return h("div", { class: `card sign${deck ? " big" : ""}`, style },
     h("div", { class: "signhead" }, h("h2", {}, title), ended ? null : art("still", { size: "thumb" })),
     rows.map((r, i) => h("div", { class: `rank${r.me ? " me" : ""}` },
       h("span", { class: "who" }, h("span", { class: "pos" }, String(i + 1)), h("span", { class: "nm" }, r.nickname), ended && i === 0 ? hornMark() : null),
@@ -256,4 +275,14 @@ function hornMark() {
 /** An empty list, with a giraffe to keep it company. */
 export function emptyState(text) {
   return h("div", { class: "empty" }, art("giraffe", { size: "thumb" }), h("p", { class: "muted" }, text));
+}
+
+/**
+ * A small "reconnecting" note for a page that keeps its screen up while the connection is down. It appears only after the
+ * trouble has lasted `delay` ms, so a blip of a second or two is invisible, and it goes as soon as a refresh succeeds.
+ */
+export function connectionNote(delay = 4000) {
+  return connectionWatch(delay,
+    () => document.body.append(h("div", { id: "conn", class: "conn", role: "status" }, "Connection lost. Retrying…")),
+    () => document.getElementById("conn")?.remove());
 }
