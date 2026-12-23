@@ -144,7 +144,7 @@ function runWarnings(head, n) {
 
 function sectionPicker(m, label, help) {
   const names = sectionNames(), key = secKey(m.section), naming = !!m._newSection;
-  const pick = (name) => { m._newSection = false; m.section = name || undefined; render(); };
+  const pick = (name) => { m._newSection = false; m.section = name || undefined; renderSoon(); };
   const select = h("select", { "aria-label": "Section", onchange: (e) => { if (e.target.value === "__new") { m._newSection = true; render(); } else pick(e.target.value); } },
     h("option", { value: "", selected: !naming && !key }, "(no section)"),
     names.map((n) => h("option", { value: n, selected: !naming && secKey(n) === key }, n)),
@@ -158,7 +158,7 @@ function poolValuesRow(m, f) {
   const { n, first, head } = runInfo(m);
   if (!first) return h("div", {}, h("label", {}, f.label), h("p", { class: "muted" }, `Same as the first question in this set: ${(head.config.poolValues ?? []).join(", ")}. Change them there.`));
   const area = h("textarea", { rows: 3, value: (m.config.poolValues ?? []).join("\n"), placeholder: "8\n6\n4\n2",
-    oninput: (e) => { m.config.poolValues = e.target.value.split("\n"); }, onchange: () => render() });
+    oninput: (e) => { m.config.poolValues = e.target.value.split("\n"); }, onchange: () => renderSoon() });
   return h("div", {}, h("label", {}, `${f.label} (one per line)`), area,
     h("p", { class: "muted" }, n > 1 ? `Shared with the other ${n - 1} question${n === 2 ? "" : "s"} in this set.` : "Only this question is in this set so far. Add confidence questions straight after it, with the same section, to extend it."));
 }
@@ -214,8 +214,10 @@ function drop(toRound, toIndex) {
   }
   else { mod = state.rounds[drag.r].modules.splice(drag.i, 1)[0]; if (drag.r === toRound && toIndex !== undefined && drag.i < toIndex) toIndex--; }
   list.splice(toIndex ?? list.length, 0, mod);
+  const added = drag.from === "palette";
   drag = null;
   render();
+  if (added) reveal(mod);
 }
 
 // ---- labels: a short label, who sees the box, and an ⓘ that opens the longer help (a tap works on phones, where hover does not) ----
@@ -300,7 +302,7 @@ const fieldRow = (m, f, extras) => {
   if (f.kind === "checkbox") {
     const [, hint] = labelled(f.label, f.help ? f.help[0].toUpperCase() + f.help.slice(1) + "." : null, SEEN[f.key]);
     return h("div", {}, h("div", { class: "lbl" }, h("label", { class: "check" }, h("input", { type: "checkbox", checked: !!(m.config[f.key] ?? f.default), onchange: (e) => { m.config[f.key] = e.target.checked; render(); } }),
-      ` ${f.label}`), hint ? h("button", { type: "button", class: "info", title: hint.textContent, "aria-label": `About: ${f.label}`, onclick: () => { hint.hidden = !hint.hidden; } }, "i") : null), hint);
+      ` ${f.label}`), hint ? h("button", { type: "button", class: "info", title: hint.textContent, "aria-label": `About: ${f.label}`, "aria-expanded": "false", onclick: (e) => { hint.hidden = !hint.hidden; e.currentTarget.setAttribute("aria-expanded", String(!hint.hidden)); } }, "i") : null), hint);
   }
   const off = f.key === "maxWager" && !!m.config.capByScore;
   const input = fieldInput(m, f);
@@ -409,7 +411,7 @@ function badges(m) {
 }
 
 // ---- removing, with a way back ----
-let removed = null; // { kind: "question" | "round", r, i?, item } or { kind: "questions" | "move", items: [{ r, i, item }] }
+let removed = null; // { kind: "question" | "round", r, i?, item } or { kind: "questions" | "move", items: [{ r, i, item }] } or { kind: "import", old, n }
 let undoTimer;
 function remember(entry) {
   removed = entry;
@@ -419,6 +421,7 @@ function remember(entry) {
 function undoRemove() {
   if (!removed) return;
   if (removed.kind === "round") state.rounds.splice(removed.r, 0, removed.item);
+  else if (removed.kind === "import") { state = removed.old; saveProblems = []; }
   else if (removed.kind === "move") {
     const back = new Set(removed.items.map((x) => x.item));
     for (const r of state.rounds) r.modules = r.modules.filter((m) => !back.has(m));
@@ -432,7 +435,7 @@ function undoRemove() {
   removed = null; clearTimeout(undoTimer); render();
 }
 const undoToast = () => removed ? h("div", { class: "undo", id: "undo", role: "status" },
-  h("span", {}, removed.kind === "move" ? `Moved ${removed.items.length} question${removed.items.length === 1 ? "" : "s"} to "${removed.to.title}".` : removed.kind === "round" ? `Removed "${removed.item.title}".` : removed.kind === "questions" ? `Removed ${removed.items.length} questions.` : "Removed the question."),
+  h("span", {}, removed.kind === "import" ? `The imported trivia replaced your ${removed.n} question${removed.n === 1 ? "" : "s"}.` : removed.kind === "move" ? `Moved ${removed.items.length} question${removed.items.length === 1 ? "" : "s"} to "${removed.to.title}".` : removed.kind === "round" ? `Removed "${removed.item.title}".` : removed.kind === "questions" ? `Removed ${removed.items.length} questions.` : "Removed the question."),
   h("button", { class: "primary", onclick: undoRemove }, "Undo")) : null;
 
 /** After collapsing a long question from its bottom, bring its folded card back into view. */
@@ -446,6 +449,7 @@ function card(r, i, m) {
   // An open question is dragged by its title row only. Firefox ignores where you click in a text box inside a draggable
   // element and puts the cursor at the end, so nothing draggable may contain the boxes.
   const el = h("div", { class: "mod", draggable: m.open ? null : "true" });
+  cardOf.set(el, m);
   el.addEventListener("dragstart", (e) => {
     if (e.target !== el && !e.target.classList?.contains("head")) return;
     drag = { from: "card", r, i }; e.dataTransfer.setData("text/plain", "m"); e.dataTransfer.setDragImage(el, 20, 20); e.stopPropagation();
@@ -454,11 +458,18 @@ function card(r, i, m) {
   el.addEventListener("dragleave", () => el.classList.remove("over"));
   el.addEventListener("drop", (e) => { e.preventDefault(); e.stopPropagation(); drop(r, i); });
   const list = state.rounds[r].modules;
-  const move = (d) => () => { const j = i + d; if (j < 0 || j >= list.length) return; [list[i], list[j]] = [list[j], list[i]]; render(); };
+  /** Moves one place and scrolls by as much as the card moved, so the arrow stays under the mouse and pressing it again keeps moving the same question. */
+  const move = (d) => (e) => {
+    const j = i + d; if (j < 0 || j >= list.length) return;
+    const label = e.currentTarget.getAttribute("aria-label"), was = e.currentTarget.getBoundingClientRect().top;
+    [list[i], list[j]] = [list[j], list[i]]; render();
+    const now = cardFor(m)?.querySelector(`.tools [aria-label="${label}"]`)?.getBoundingClientRect().top;
+    if (now !== undefined) window.scrollBy(0, now - was);
+  };
   const toggle = () => { m.open = !m.open; render(); };
   const picking = selected.size > 0 && !m.open; // once something is ticked, clicking a folded question ticks it too
   const press = (e) => { if (picking) pickQuestion(m, !selected.has(m), e.shiftKey); else toggle(); };
-  const duplicate = () => { const copy = JSON.parse(JSON.stringify(m)); copy.open = true; copy._preview = false; list.splice(i + 1, 0, copy); render(); };
+  const duplicate = () => { const copy = JSON.parse(JSON.stringify(m)); copy.open = true; copy._preview = false; list.splice(i + 1, 0, copy); render(); reveal(copy); };
   const remove = () => { list.splice(i, 1); confirming = null; selected.delete(m); remember({ kind: "question", r, i, item: m }); render(); };
   const q = String(m.config.question ?? "").trim().split("\n")[0];
   const main = def.fields.filter((f) => !f.advanced);
@@ -491,11 +502,11 @@ function card(r, i, m) {
       h("button", { onclick: () => { m._preview = !m._preview; render(); }, "aria-expanded": m._preview ? "true" : "false", title: "See it as a phone and the TV will show it" }, m._preview ? "Hide preview" : "Preview"),
       h("button", { onclick: duplicate, title: "Make a copy just below" }, "Duplicate")), h("span", { class: "group" },
       h("button", { onclick: move(-1), "aria-label": "Move up", title: "Move up" }, "↑"), h("button", { onclick: move(1), "aria-label": "Move down", title: "Move down" }, "↓"),
-      confirming === m ? null : h("button", { class: "danger", onclick: () => { confirming = m; render(); }, "aria-label": "Remove this question", title: "Remove this question" }, "✕"))),
+      confirming === m ? null : h("button", { class: "danger", onclick: () => { confirming = m; render(); cardFor(m)?.querySelector(".confirm button:last-child")?.focus({ preventScroll: true }); }, "aria-label": "Remove this question", title: "Remove this question" }, "✕"))),
       confirming === m ? h("div", { class: "confirm", role: "alertdialog", "aria-label": "Remove this question?" },
         h("span", {}, "Remove this question?"),
         h("button", { class: "danger solid", onclick: remove }, "Yes, remove it"),
-        h("button", { onclick: () => { confirming = null; render(); } }, "Keep it")) : null),
+        h("button", { onclick: () => { confirming = null; render(); cardFor(m)?.querySelector(".tools .danger")?.focus({ preventScroll: true }); } }, "Keep it")) : null),
     m.open ? [
       isConf ? sectionPicker(m, "Confidence set", "Confidence questions in a row with the same section share one list of values, and each team spends each value once.") : null,
       main.map((f) => fieldRow(m, f, extras)),
@@ -788,7 +799,7 @@ function addRow(ri) {
   const list = state.rounds[ri].modules;
   if (addingTo !== ri) return h("button", { class: "addq", onclick: () => { addingTo = ri; render(); } }, "+ Add question");
   return h("div", { class: "addrow" }, h("span", { class: "muted" }, "Choose the kind of question to add:"),
-    mods.map((t) => h("button", { title: t.description, onclick: () => { list.push(blank(t.type, list.at(-1))); addingTo = null; render(); } }, t.label)),
+    mods.map((t) => h("button", { title: t.description, onclick: () => { const q = blank(t.type, list.at(-1)); list.push(q); addingTo = null; render(); reveal(q); } }, t.label)),
     h("button", { class: "linklike plain", onclick: () => { addingTo = null; render(); } }, "Cancel"));
 }
 
@@ -816,7 +827,7 @@ function questionsTab(total) {
     typoCard(),
     h("div", { class: "builder" },
       h("aside", { class: "palette card" }, h("h2", {}, "Question types"), h("p", { class: "muted" }, "Drag onto a round, or click to add to the last round."),
-        h("div", { class: "palette-list" }, mods.map((m) => { const c = h("div", { class: "chip", draggable: "true", title: m.description, onclick: () => { const l = state.rounds.at(-1).modules; l.push(blank(m.type, l.at(-1))); render(); } }, m.label, h("small", {}, m.description));
+        h("div", { class: "palette-list" }, mods.map((m) => { const c = h("div", { class: "chip", draggable: "true", title: m.description, onclick: () => { const l = state.rounds.at(-1).modules, q = blank(m.type, l.at(-1)); l.push(q); render(); reveal(q); } }, m.label, h("small", {}, m.description));
           c.addEventListener("dragstart", (e) => { drag = { from: "palette", type: m.type }; e.dataTransfer.setData("text/plain", "p"); }); return c; }))),
       h("section", {}, state.rounds.map((r, ri) => {
         const zone = h("div", { class: "dropzone" });
@@ -832,7 +843,12 @@ function questionsTab(total) {
               state.rounds.splice(ri, 1); remember({ kind: "round", r: ri, item: r }); render(); } }, "Remove round") : null),
           sum.count ? h("p", { class: "muted roundsum" }, `This round has ${sum.count} question${sum.count === 1 ? "" : "s"}, worth up to ${sum.points} point${sum.points === 1 ? "" : "s"}${sum.open ? " plus wagers" : ""}, and takes about ${formatMinutes(sum.minutes)}.`) : null,
           roundPick(r), zone, addRow(ri));
-      }), h("button", { onclick: () => { state.rounds.push(newRound()); render(); } }, "+ Add round"))),
+      }), h("button", { onclick: () => {
+        state.rounds.push(newRound()); render();
+        const round = [...document.querySelectorAll(".round")].at(-1);
+        if (round.getBoundingClientRect().bottom > innerHeight) round.scrollIntoView({ block: "center" });
+        round.querySelector("input").select(); // ready to be named
+      } }, "+ Add round"))),
   ];
 }
 
@@ -840,10 +856,10 @@ function settingsTab() {
   return [
     h("div", { class: "card" },
       labelled("Guesses each team gets per question", "3 means the first answer plus two changes: changing an answer uses a guess, and all the phones of a team share them. 0 means unlimited (up to 20). A question can have its own under More options.", null, "mg"),
-      h("input", { id: "mg", type: "number", min: 0, max: 50, value: state.settings.maxGuesses, oninput: (e) => { state.settings.maxGuesses = e.target.value; }, onchange: (e) => { if (e.target.value === "") state.settings.maxGuesses = 3; render(); } }),
+      h("input", { id: "mg", type: "number", min: 0, max: 50, value: state.settings.maxGuesses, oninput: (e) => { state.settings.maxGuesses = e.target.value; }, onchange: (e) => { if (e.target.value === "") state.settings.maxGuesses = 3; renderSoon(); } }),
       h("p", { class: "muted" }, "Players never see whether a guess was right until you reveal. You can always award points by hand, including half marks."),
       labelled("Time per question in seconds", "Answers close by themselves when time runs out, so 180 gives teams 3 minutes. 0 means there is no timer. You can close sooner, add 30 seconds or pause while a question is open, and give one question its own time under More options.", null, "tl"),
-      h("input", { id: "tl", type: "number", min: 0, max: 3600, step: 5, value: state.settings.timeLimit, oninput: (e) => { state.settings.timeLimit = e.target.value; }, onchange: (e) => { if (e.target.value === "") state.settings.timeLimit = 180; render(); } }),
+      h("input", { id: "tl", type: "number", min: 0, max: 3600, step: 5, value: state.settings.timeLimit, oninput: (e) => { state.settings.timeLimit = e.target.value; }, onchange: (e) => { if (e.target.value === "") state.settings.timeLimit = 180; renderSoon(); } }),
       h("p", { class: "muted" }, `${describeTime(Number(state.settings.timeLimit))} per question.`)),
     themeCard(),
   ];
@@ -864,7 +880,65 @@ function readyTab(report) {
   ];
 }
 
+// ---- redrawing without getting in the way ----
+// render() rebuilds the whole page, so what the host was doing is noted first and put back after: the box or button in use, the
+// place in the text, boxes that were resized, sections and hints that were open, and how far the question types were scrolled.
+const cardOf = new WeakMap(); // a card on the page -> its question, which stays the same when cards are redrawn or moved
+const cardFor = (m) => [...document.querySelectorAll(".mod")].find((c) => cardOf.get(c) === m);
+const BLOCKS = [".mod", ".bulkbar", ".savebar", ".tabs", ".palette", ".round", ".card"];
+const blockOf = (el) => el.parentElement?.closest(BLOCKS.join()) ?? null;
+/** Everything of one kind that belongs to a block itself, not to a block inside it. */
+const within = (block, sel) => [...(block ?? $("#app")).querySelectorAll(sel)].filter((x) => blockOf(x) === block);
+/** Where something is on the page, in terms that survive a redraw: which question or part of the page, and which one in it. */
+function placeOf(el, sel = el.tagName) {
+  const block = blockOf(el), m = block && cardOf.get(block), kind = block && BLOCKS.find((s) => block.matches(s));
+  return { m, kind, nth: kind && !m ? [...$("#app").querySelectorAll(kind)].indexOf(block) : 0, sel, i: within(block, sel).indexOf(el) };
+}
+function atPlace(p) {
+  const block = p.m ? cardFor(p.m) : p.kind ? $("#app").querySelectorAll(p.kind)[p.nth] : null;
+  return (p.m || p.kind) && !block ? undefined : within(block, p.sel)[p.i];
+}
+let drawnTab = null;
+function noteView() {
+  const app = $("#app"), el = document.activeElement;
+  const view = { tab: drawnTab, list: $(".palette-list")?.scrollTop ?? 0 };
+  if (el && el !== app && app.contains(el)) { view.focus = placeOf(el); if (/^(text|textarea)$/.test(el.type)) view.caret = [el.selectionStart, el.selectionEnd]; }
+  view.details = [...app.querySelectorAll("details")].map((d) => ({ at: placeOf(d), open: d.open }));
+  view.hints = [...app.querySelectorAll('.info[aria-expanded="true"]')].map((x) => placeOf(x, ".info"));
+  view.sizes = [...app.querySelectorAll("textarea")].filter((t) => t.style.height).map((t) => ({ at: placeOf(t), height: t.style.height }));
+  return view;
+}
+function restoreView(view) {
+  if (view.tab === tab) {
+    for (const d of view.details) { const x = atPlace(d.at); if (x) x.open = d.open; }
+    for (const at of view.hints) { const x = atPlace(at); if (x?.getAttribute("aria-expanded") === "false") x.click(); }
+    for (const t of view.sizes) { const x = atPlace(t.at); if (x) x.style.height = t.height; }
+    const list = $(".palette-list"); if (list) list.scrollTop = view.list;
+  }
+  const el = view.focus && atPlace(view.focus);
+  if (el) { el.focus({ preventScroll: true }); if (view.caret && /^(text|textarea)$/.test(el.type)) el.setSelectionRange(...view.caret); }
+}
+
+// Leaving a box can need a redraw, and that happens while the mouse button is still down on the next thing. Redrawing right then
+// would replace that thing before it is released, and the click would be lost, so the redraw waits until the click is over.
+let pressing = false, redrawDue = false;
+function redrawIfDue() { if (redrawDue && !pressing && !drag) render(); }
+function renderSoon() { redrawDue = true; if (!pressing) setTimeout(redrawIfDue); }
+addEventListener("pointerdown", () => { pressing = true; }, true);
+for (const over of ["pointerup", "pointercancel", "keydown", "blur"]) addEventListener(over, (e) => { if (over === "blur" && e.target !== window) return; pressing = false; if (redrawDue) setTimeout(redrawIfDue); }, true);
+addEventListener("dragend", () => { drag = null; redrawIfDue(); });
+
+/** Brings a question that was just added into view, with the cursor in its first box. */
+function reveal(m) {
+  const c = cardFor(m); if (!c) return;
+  const box = c.querySelector("textarea, input[type=text]");
+  if (c.getBoundingClientRect().top < $(".savebar").getBoundingClientRect().bottom || (box ?? c).getBoundingClientRect().bottom > innerHeight) c.scrollIntoView({ block: "start" });
+  box?.focus({ preventScroll: true });
+}
+
 function render() {
+  redrawDue = false;
+  const view = noteView();
   for (const m of selected) if (!allMods().includes(m)) selected.delete(m); // removed or undone elsewhere
   syncRuns();
   cacheDraft();
@@ -877,6 +951,8 @@ function render() {
     tab === "settings" ? settingsTab() : tab === "tips" ? helpCards() : tab === "ready" ? readyTab(report) : questionsTab(total),
     tab === "questions" && selected.size > 0 ? bulkBar() : null,
     undoToast());
+  restoreView(view);
+  drawnTab = tab;
   document.body.classList.toggle("selecting", tab === "questions" && selected.size > 0);
   dirtyMark();
   note();
@@ -902,7 +978,7 @@ function fitPreviews() {
 const toEditorState = () => ({ title: state.title, settings: state.settings, rounds: state.rounds });
 
 async function save() {
-  if (saveProblems.length) { saveProblems = []; render(); } // the page is rebuilt, so look the message box up after this
+  if (saveProblems.length || redrawDue) { saveProblems = []; render(); } // the page is rebuilt, so look the message box up after this
   const err = $("#err");
   clearTimeout(draftTimer); clearTimeout(serverTimer);
   await inflight; // a draft upload still on its way must not land after the save
@@ -962,7 +1038,19 @@ function exportJson() {
 async function importFile(e) {
   const file = e.target.files[0];
   if (!file) return;
-  try { load(JSON.parse(await file.text())); } catch { $("#err").textContent = "That file is not valid trivia JSON."; }
+  e.target.value = ""; // so the same file can be chosen again
+  const n = allMods().length, old = state;
+  try {
+    const data = JSON.parse(await file.text());
+    if (!Array.isArray(data?.rounds) || !data.rounds.every((r) => Array.isArray(r?.modules) && r.modules.every((m) => byType[m?.type] && m.config))) throw new Error("not a trivia");
+    if (n && !confirm(`Replace the ${n} question${n === 1 ? "" : "s"} on this page with the trivia in this file? You can undo it for a few seconds afterwards, and nothing is saved until you press Save.`)) return;
+    if (n) remember({ kind: "import", old, n });
+    saveProblems = [];
+    load(data);
+  } catch {
+    if (state !== old) { state = old; removed = null; render(); }
+    $("#err").textContent = "That file is not a trivia exported from here, so nothing was changed.";
+  }
 }
 async function loadSample() { load(await (await fetch("/starter.json")).json()); }
 

@@ -33,23 +33,20 @@
   /* ink on the cloth */
   --text: #efe6cf;
   --text-2: #bcae93;
-  --text-3: #8d806a;
+  --text-3: #998b74;
   /* the painter's colours */
   --accent: #e0a82e;
   --accent-text: #e8b744;
   --accent-ink: #17110a;
-  --danger: #d9492c;
+  --accent-hover: #efba4a;
+  --danger: #e25a3d;
   --danger-fill: #b83a22;
   --ok: #a6b240;
-  --ok-fill: #6f7a24;
+  --ok-fill: #5f691e;
   --board: #142252;
   --board-text: #efe6cf;
   --board-2: #aeb9de;
-  --board-clue: #d9def2;
-  --board-badge: #8f9cc9;
   --board-border: 2px solid var(--accent);
-  --board-hair: 1px solid rgb(224 168 46 / 0.45);
-  --board-weight: 560;
   --display-weight: 600;
   --btn-weight: 700;
   --pin-rot: 0deg;
@@ -75,8 +72,8 @@
     --line-strong: #a8977a;
     --text: #1b150d;
     --text-2: #54473a;
-    --text-3: #75664f;
-    --accent-text: #8a5a08;
+    --text-3: #665840;
+    --accent-text: #7a4f06;
     --danger: #b3321b;
     --ok: #55620f;
     --focus: 0 0 0 2px var(--ground), 0 0 0 4px #1b150d;
@@ -186,7 +183,7 @@ button, .btn {
 button:hover, .btn:hover { border-color: var(--text-2); }
 button:active, .btn:active { transform: translateY(1px); }
 button.primary, .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
-button.primary:hover, .btn.primary:hover { background: #efba4a; border-color: #efba4a; }
+button.primary:hover, .btn.primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
 button.danger { color: var(--danger); border-color: var(--danger); background: transparent; }
 button.danger:hover { background: var(--danger-fill); border-color: var(--danger-fill); color: var(--on-fill); }
 button.ok { color: var(--ok); border-color: var(--ok); background: transparent; }
@@ -204,7 +201,7 @@ label { display: block; margin: 0.7rem 0 0.2rem; font: 700 0.78rem/1.3 var(--bod
 label input[type="checkbox"] + * , label:has(input[type="checkbox"]) { text-transform: none; letter-spacing: 0; font-size: 1rem; color: var(--text); }
 
 .badge {
-  display: inline-block; font: 700 0.72rem/1 var(--body); letter-spacing: 0.1em; text-transform: uppercase;
+  display: inline-block; font: 700 0.78rem/1 var(--body); letter-spacing: 0.08em; text-transform: uppercase;
   padding: 0.3rem 0.55rem; border: 1px solid var(--line-strong); border-radius: 99px; color: var(--text-2);
 }
 .badge.admin { color: var(--accent-text); border-color: var(--accent); }
@@ -280,10 +277,10 @@ html[data-design="supper"] {
   color-scheme: dark;
   --ground: #111110; --bar: #161513; --panel: #1a1917; --panel-2: #222120; --line: #2c2b28; --line-strong: #4a4740;
   --text: #f3f1ec; --text-2: #b9b4a8; --text-3: #8d887c;
-  --accent: #e5b842; --accent-text: #e5b842; --accent-ink: #17130a;
-  --danger: #e4664f; --danger-fill: #b8412e; --ok: #9cc27f; --ok-fill: #4f7a3a; --on-fill: #f3f1ec;
-  --board: #1a1917; --board-text: #f3f1ec; --board-2: #9a968e; --board-clue: #c9c4b8; --board-badge: #5a564e; --board-em: #e5b842;
-  --board-border: 1px solid #3d3a34; --board-hair: 1px solid transparent; --board-weight: 400; --display-weight: 420; --btn-weight: 600;
+  --accent: #e5b842; --accent-text: #e5b842; --accent-ink: #17130a; --accent-hover: #f0cb68;
+  --danger: #e4664f; --danger-fill: #b8412e; --ok: #9cc27f; --ok-fill: #48703a; --on-fill: #f3f1ec;
+  --board: #1a1917; --board-text: #f3f1ec; --board-2: #9a968e;
+  --board-border: 1px solid #3d3a34; --display-weight: 420; --btn-weight: 600;
   --pin-rot: 0deg; --vs: "SOFT" 0, "WONK" 0; --vs-quiet: "SOFT" 0, "WONK" 0; --radius: 3px;
   --display: "Fraunces", "Noto Serif Georgian", Georgia, serif; --body: "Alegreya Sans", "Noto Sans Georgian", system-ui, sans-serif;
   --focus: 0 0 0 2px var(--ground), 0 0 0 4px var(--accent);
@@ -296,11 +293,11 @@ html[data-design="supper"] .code { font-weight: 500; letter-spacing: 0.22em; }
 html[data-design="paper"] {
   color-scheme: light;
   --ground: #f4efe6; --bar: #ece5d6; --panel: #fbf7ee; --panel-2: #efe8d8; --line: #cfc6b2; --line-strong: #1c1b19;
-  --text: #1c1b19; --text-2: #4d483f; --text-3: #6f695d;
-  --accent: #c8452d; --accent-text: #b03a24; --accent-ink: #fbf7ee;
+  --text: #1c1b19; --text-2: #4d483f; --text-3: #645e53;
+  --accent: #c8452d; --accent-text: #a5341f; --accent-ink: #fbf7ee; --accent-hover: #a5341f;
   --danger: #a8261a; --danger-fill: #a8261a; --ok: #3d6b2a; --ok-fill: #3d6b2a; --on-fill: #fbf7ee;
-  --board: #fbf7ee; --board-text: #1c1b19; --board-2: #5a5446; --board-clue: #2d2a24; --board-badge: #1c1b19; --board-em: #b03a24;
-  --board-border: 2px solid #1c1b19; --board-hair: 1px solid #1c1b19; --board-weight: 700; --display-weight: 750; --btn-weight: 700;
+  --board: #fbf7ee; --board-text: #1c1b19; --board-2: #5a5446;
+  --board-border: 2px solid #1c1b19; --display-weight: 750; --btn-weight: 700;
   --pin-rot: -1.5deg; --vs: "SOFT" 0, "WONK" 1; --vs-quiet: "SOFT" 0, "WONK" 0; --radius: 2px;
   --display: "Fraunces", "Noto Serif Georgian", Georgia, serif; --body: "Fraunces", "Noto Serif Georgian", Georgia, serif;
   --focus: 0 0 0 2px var(--ground), 0 0 0 4px #1c1b19;
@@ -316,11 +313,11 @@ html[data-design="paper"] .eyebrow, html[data-design="paper"] label, html[data-d
 html[data-design="show"] {
   color-scheme: dark;
   --ground: #1b28cf; --bar: #131c9c; --panel: #2433df; --panel-2: #141ca3; --line: #4553f0; --line-strong: #8e99ff;
-  --text: #ffffff; --text-2: #d6dbff; --text-3: #b2baff;
-  --accent: #ffd23f; --accent-text: #ffd23f; --accent-ink: #1a1a1a;
-  --danger: #ffa395; --danger-fill: #e5392a; --ok: #8dffb4; --ok-fill: #12a05a; --on-fill: #ffffff;
-  --board: #ffffff; --board-text: #12123a; --board-2: #585c93; --board-clue: #2a2c60; --board-badge: #9aa0d8; --board-em: #1b28cf;
-  --board-border: 3px solid #ffd23f; --board-hair: 1px solid transparent; --board-weight: 700; --display-weight: 750; --btn-weight: 800;
+  --text: #ffffff; --text-2: #d6dbff; --text-3: #c3c9ff;
+  --accent: #ffd23f; --accent-text: #ffd23f; --accent-ink: #1a1a1a; --accent-hover: #ffe07a;
+  --danger: #ffb5aa; --danger-fill: #cf2f21; --ok: #8dffb4; --ok-fill: #0b7d44; --on-fill: #ffffff;
+  --board: #ffffff; --board-text: #12123a; --board-2: #585c93;
+  --board-border: 3px solid #ffd23f; --display-weight: 750; --btn-weight: 800;
   --pin-rot: 0deg; --vs: normal; --vs-quiet: normal; --radius: 12px;
   --display: "Bricolage Grotesque", "Noto Sans Georgian", system-ui, sans-serif; --body: "Bricolage Grotesque", "Noto Sans Georgian", system-ui, sans-serif;
   --focus: 0 0 0 2px var(--ground), 0 0 0 4px #ffd23f;
@@ -608,9 +605,8 @@ body.deck .sign.big .rank > span:last-child, body.deck .sign.big .rank .pts { fo
 /* ---- the host's "All questions" tab ---- */
 .outline h3 { margin: 1.2rem 0 0.4rem; }
 .outline .oq { margin-top: 0.6rem; }
-.outline .oq.done { opacity: 0.9; }
 .outline .oq.current { border-color: var(--accent); border-width: 2px; }
-.outline .oq.upcoming { opacity: 0.75; }
+/* Upcoming questions are told apart by their badge and folded answer, not by fading: faded text is hard to read. */
 .outline .ohead { display: flex; justify-content: space-between; align-items: baseline; gap: 0.75rem; }
 .outline .oqt { margin: 0.35rem 0 0.5rem; white-space: pre-line; overflow-wrap: anywhere; color: var(--text-2); }
 .outline summary { cursor: pointer; color: var(--accent-text); font-weight: 600; }
@@ -640,14 +636,14 @@ body.deck .conn { bottom: 0.6rem; font-size: max(13px, 1.1vw); opacity: 0.9; }
 .lbl { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; margin-top: 12px; }
 .lbl > label { margin: 0; }
 .lbl label.check { margin-top: 0; }
-.info { min-height: 0; width: 1.35rem; height: 1.35rem; padding: 0; border-radius: 50%; font: 700 0.8rem/1 var(--display, serif); display: inline-flex; align-items: center; justify-content: center; }
+.info { min-height: 0; width: 1.6rem; height: 1.6rem; flex: none; padding: 0; border-radius: 50%; font: 700 0.8rem/1 var(--display, serif); display: inline-flex; align-items: center; justify-content: center; }
 .info[aria-expanded="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 .hint { margin: 0.25rem 0 0.35rem; padding: 0.45rem 0.65rem; border-left: 3px solid var(--accent); background: var(--panel-2); color: var(--text-2); font-size: 0.92rem; }
 .chips { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; margin-top: 0.35rem; }
 .chips:empty { display: none; }
 .chipbtn { min-height: 0; padding: 0.2rem 0.6rem; font-size: 0.88rem; border-style: dashed; }
 .radios label.check { margin-top: 6px; }
-.badge.quiet { opacity: 0.75; font-weight: 400; }
+.badge.quiet { color: var(--text-3); font-weight: 400; }
 .mod .sum { flex-wrap: wrap; }
 .try { margin-top: 0.8rem; }
 .try summary, .more summary { cursor: pointer; }
@@ -719,7 +715,7 @@ body.deck .conn { bottom: 0.6rem; font-size: max(13px, 1.1vw); opacity: 0.9; }
   .mod .sum > span:first-child { flex-basis: 100%; }
 }
 /* A question opens and closes by clicking its title, the Edit/Collapse button, or the bar at the bottom of an open question. */
-.mod .head .title { cursor: pointer; user-select: none; border-radius: 4px; }
+.mod .head .title { cursor: pointer; user-select: none; border-radius: 4px; padding-block: 0.25rem; }
 .mod .head .title:hover { color: var(--accent-text); }
 .mod .head .title:focus-visible { outline: none; box-shadow: var(--focus); }
 .mod .head .chev { display: inline-block; width: 1.1em; color: var(--accent-text); }
@@ -727,11 +723,14 @@ body.deck .conn { bottom: 0.6rem; font-size: max(13px, 1.1vw); opacity: 0.9; }
 .collapsebar:hover { color: var(--text); border-color: var(--accent); }
 .collapse-btn { border-color: var(--accent); color: var(--accent-text); }
 
+/* A card brought into view stops below the save bar, which stays at the top. */
+.mod, .round { scroll-margin-top: 5.5rem; }
+
 /* ---- removing asks first; selecting several questions ---- */
 .mod .confirm { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; padding: 0.5rem 0.6rem; border: 1.5px solid var(--danger); border-radius: var(--radius); background: var(--panel-2); }
 .mod .confirm > span { font-weight: 700; margin-right: auto; }
-button.danger.solid { background: var(--danger); border-color: var(--danger); color: #fff; }
-.mod .head input.pick { width: 1.4rem; height: 1.4rem; min-height: 0; margin: 0; flex: none; accent-color: var(--accent); cursor: pointer; }
+button.danger.solid { background: var(--danger-fill); border-color: var(--danger-fill); color: var(--on-fill); }
+.mod .head input.pick { width: 1.6rem; height: 1.6rem; min-height: 0; margin: 0; flex: none; accent-color: var(--accent); cursor: pointer; }
 .roundpick { margin: 0.2rem 0 0.4rem; }
 body.selecting .mod .sum { cursor: pointer; user-select: none; }
 .mod.picked { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent) inset; }
@@ -754,8 +753,8 @@ body.selecting .undo { bottom: auto; top: 1rem; }
 .mark.waiting { color: var(--text-3); border-style: dashed; font-weight: 400; }
 table.answers tr.waiting td:first-child { border-left: 4px solid var(--accent); padding-left: 0.5rem; }
 button.chosen { outline: 3px solid var(--accent); outline-offset: 1px; font-weight: 800; }
-button.ok.chosen { background: var(--ok-fill); border-color: var(--ok-fill); color: var(--on-fill, #fff); }
-button.danger.chosen { background: var(--danger); border-color: var(--danger); color: #fff; }
+button.ok.chosen { background: var(--ok-fill); border-color: var(--ok-fill); color: var(--on-fill); }
+button.danger.chosen { background: var(--danger-fill); border-color: var(--danger-fill); color: var(--on-fill); }
 .lastmark { margin: 0.3rem 0; padding: 0.4rem 0.6rem; border-left: 3px solid var(--ok); background: var(--panel-2); }
 button.chosen:not(.ok):not(.danger) { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 
