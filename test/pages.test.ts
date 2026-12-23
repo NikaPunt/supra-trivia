@@ -161,3 +161,10 @@ test("builder: an open question is dragged by its title row, so Firefox puts the
   assert.match(js, /class: "mod", draggable: m\.open \? null : "true"/, "the card around the text boxes is not draggable while open");
   assert.match(js, /class: "head", draggable: m\.open \? "true" : null/, "the title row is");
 });
+
+test("builder: the question types scroll inside their card, so the painted frame around it stays put", () => {
+  const css = src("styles.css");
+  assert.doesNotMatch(css, /aside\.palette\.card \{[^}]*overflow/, "the card itself never scrolls");
+  assert.match(css, /\.palette-list \{[^}]*overflow: auto/);
+  assert.match(src("js/builder.js"), /class: "palette-list"/);
+});

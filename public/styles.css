@@ -632,7 +632,9 @@ body.deck .conn { bottom: 0.6rem; font-size: max(13px, 1.1vw); opacity: 0.9; }
 .savebar #draftnote:empty { display: none; }
 .dirty { font-size: 0.9rem; color: var(--text-3); white-space: nowrap; }
 .dirty.on { color: var(--accent-text); font-weight: 700; }
-.builder > aside.palette.card { position: sticky; top: 5.5rem; max-height: calc(100vh - 6.5rem); overflow: auto; }
+.builder > aside.palette.card { position: sticky; top: 5.5rem; max-height: calc(100vh - 6.5rem); display: flex; flex-direction: column; }
+/* The list scrolls inside the card, never the card itself: the painted frame is a layer in the card and would scroll away with it. */
+.palette-list { flex: 1 1 auto; min-height: 0; overflow: auto; scrollbar-color: var(--line-strong) transparent; }
 .linklike.plain { color: var(--accent-text); }
 .okline { color: var(--ok); font-size: 0.92rem; margin: 0.15rem 0; }
 .lbl { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; margin-top: 12px; }
