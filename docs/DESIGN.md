@@ -45,10 +45,12 @@ These hold in every look:
 **Selecting and moving**
 - Every question has a tick box. Shift-click ticks everything in between, and each round has a box for all of its questions. Once something is ticked, clicking a folded question ticks it too, and **Edit** still opens it.
 - **Move to round** offers every round and a new one. Dragging one ticked question brings the others along.
+- **Points** sets the same value for all the ticked questions or multiplies what they have, and **Duplicate** leaves the copies ticked, ready to move.
+- **Confidence set** turns the ticked questions into a real set, and back. A section name never changes how a question plays, so choosing a confidence set's name for ordinary questions leads here instead, and questions that only have the name say so and offer the change.
 
 **Removing and replacing**
 - Removing a question asks first, with **Keep it** as the ready choice, so pressing Enter twice never deletes anything.
-- Removing, moving and importing can be undone for 10 seconds. Importing over existing questions asks first, and a file that is not a trivia changes nothing.
+- Every change to several questions at once, and removing, moving or importing, can be undone for 10 seconds. Importing over existing questions asks first, and a file that is not a trivia changes nothing.
 - Nothing changes the saved trivia until you press **Save**.
 
 ## Adding a look

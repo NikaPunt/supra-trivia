@@ -27,6 +27,33 @@ function confidenceSets(round) {
   return sets;
 }
 
+/** Section names that belong to confidence sets: the obvious ones, and any that a confidence question in this trivia uses. */
+export function isSetName(name, rounds = []) {
+  const k = secKey(name);
+  return /^confidence( (set|question|round|pool)s?)?( \d+)?$/.test(k) || (!!k && rounds.some((r) => r.modules.some((m) => m.type === "confidence" && secKey(m.section) === k)));
+}
+
+/** Neighbouring questions that carry a confidence set's name but are ordinary questions, so teams cannot spend values on them. */
+export function namedOnly(round, rounds = [round]) {
+  const runs = [];
+  round.modules.forEach((m, i) => {
+    if (m.type === "confidence" || !isSetName(m.section, rounds)) return;
+    const last = runs.at(-1);
+    if (last && last.end === i - 1 && secKey(round.modules[last.start].section) === secKey(m.section)) last.end = i;
+    else runs.push({ start: i, end: i });
+  });
+  return runs;
+}
+
+/** Evenly spaced values for a confidence set of n questions, on about the scale of the points they were worth: 8, 6, 4, 2 or 800, 600, 400, 200. */
+export function suggestValues(n, points = 0) {
+  const want = Math.max(2, (points / (n * (n + 1))) * 2);
+  const steps = [200, 100, 50, 20, 10, 5, 2, 1].filter((s) => s * n <= 1000); // a value can be 1000 at most
+  const near = (s) => Math.abs(Math.log(s / want));
+  const step = steps.reduce((a, b) => (near(b) < near(a) ? b : a));
+  return Array.from({ length: n }, (_, i) => step * (n - i));
+}
+
 /** The most one question can earn, or null when it depends on the game (a wager capped by score, a confidence value). */
 export function maxPoints(m) {
   const c = m.config ?? {};
@@ -174,6 +201,10 @@ export function readiness(state) {
     if (m.type === "jeopardy" && !text(c.category)) warn(`${name} (Final Jeopardy) has no category: that is all teams see while they wager.`, at);
   }
   rounds.forEach((round, r) => {
+    for (const s of namedOnly(round, rounds)) {
+      const n = s.end - s.start + 1;
+      warn(`Round ${r + 1}, question${n === 1 ? "" : "s"} ${s.start + 1}${n === 1 ? "" : ` to ${s.end + 1}`}: the section is called "${text(round.modules[s.start].section)}", but ${n === 1 ? "this is an ordinary question" : "these are ordinary questions"} with fixed points. Tick the questions and press Confidence set to make a real one.`, { r, i: s.start });
+    }
     for (const s of confidenceSets(round)) {
       const n = s.end - s.start + 1;
       const v = (round.modules[s.start].config?.poolValues ?? []).map(Number).filter(Number.isFinite).length;

@@ -49,6 +49,8 @@ A confidence set is **a run of confidence questions in a row, in the same round,
 - A **different section name**, a **question of another type** in between, or a **new round** starts a new set. Two sets named "Confidence Set" with a question between them are two independent sets.
 - The values are typed once, on the first question of the set. The rest show them read-only.
 - A new Confidence block joins the one before it, or starts a section called "Confidence Set".
+- **From questions you already have:** tick them in the builder, press **Confidence set** and check the values. They become confidence questions side by side, where the first one was, and the values replace their points. Only Question and answer questions can be turned into a set (2 to 10 of them). The same form turns them back.
+- Giving ordinary questions the section name "Confidence Set" does not make a set: they keep their fixed points. The builder points this out and offers to make a real one.
 
 Foolproofing section names, which also keeps the "1/6" numbering from splitting:
 - The Section box is a dropdown of the sections already in the trivia, plus **New section…**.

@@ -1,5 +1,5 @@
 import { $, api, clock as countdown, deviceId, h, hostHeader, mount, questionBlock } from "./common.js";
-import { alsoAccept, formatMinutes, isBlank, maxPoints, readiness, roundSummary } from "./ready.js";
+import { alsoAccept, formatMinutes, isBlank, isSetName, maxPoints, readiness, roundSummary, suggestValues } from "./ready.js";
 const me = await hostHeader($("#bar"));
 
 const id = new URLSearchParams(location.search).get("id");
@@ -18,7 +18,7 @@ state.settings.timeLimit ??= 180;
 // A brand-new trivia has no id on the server yet, so its draft stays in this browser only.
 // Drafts are never dropped for being big. If one cannot be stored somewhere, the page says so, so the host can Save or Export JSON.
 const DRAFT_KEY = `trivia-draft:${me?.email ?? "?"}:${id ?? "new"}`; // per person, so a shared browser never offers one host's work to another
-const UI_ONLY = new Set(["open", "_newSection", "_preview"]); // how the page is showing a question, not part of the trivia
+const UI_ONLY = new Set(["open", "_newSection", "_preview", "_points"]); // how the page is showing a question, not part of the trivia
 const snap = () => JSON.stringify({ title: state.title, settings: state.settings, rounds: state.rounds }, (k, v) => (UI_ONLY.has(k) ? undefined : v)); // editable parts only
 const dirty = () => snap() !== baseline;
 /** The "unsaved changes" mark in the save bar, kept current while typing without redrawing the page. */
@@ -411,7 +411,7 @@ function badges(m) {
 }
 
 // ---- removing, with a way back ----
-let removed = null; // { kind: "question" | "round", r, i?, item } or { kind: "questions" | "move", items: [{ r, i, item }] } or { kind: "import", old, n }
+let removed = null; // { kind: "question" | "round", r, i?, item } or { kind: "questions" | "move", items: [{ r, i, item }] } or { kind: "import", old, n } or { kind: "set", items: [{ …, was }], text } or { kind: "edit", was, values, text } or { kind: "copies", items, text }
 let undoTimer;
 function remember(entry) {
   removed = entry;
@@ -422,12 +422,19 @@ function undoRemove() {
   if (!removed) return;
   if (removed.kind === "round") state.rounds.splice(removed.r, 0, removed.item);
   else if (removed.kind === "import") { state = removed.old; saveProblems = []; }
-  else if (removed.kind === "move") {
+  else if (removed.kind === "copies") for (const r of state.rounds) r.modules = r.modules.filter((m) => !removed.items.includes(m));
+  else if (removed.kind === "edit") {
+    for (const { m, section, maxGuesses, timeLimit, config } of removed.was) { Object.assign(m, { section, maxGuesses, timeLimit }); Object.assign(m.config, config); }
+    for (const [m, values] of removed.values) m.config.poolValues = values;
+  }
+  else if (removed.kind === "move" || removed.kind === "set") {
     const back = new Set(removed.items.map((x) => x.item));
     for (const r of state.rounds) r.modules = r.modules.filter((m) => !back.has(m));
     if (removed.added && !removed.added.modules.length) state.rounds = state.rounds.filter((r) => r !== removed.added); // the round made for them
     for (const x of removed.items) (state.rounds.includes(x.round) ? x.round : state.rounds[Math.min(x.r, state.rounds.length - 1)]).modules.splice(x.i, 0, x.item);
-    for (const [m, values] of removed.values) m.config.poolValues = values; // joining another confidence set replaced them
+    for (const [m, values] of removed.values) if (m.type === "confidence") m.config.poolValues = values; // joining another confidence set replaced them
+    if (removed.kind === "set") for (const { item, was } of removed.items) // the kind of question goes back; anything typed since stays
+      Object.assign(item, { type: was.type, section: was.section, config: { ...was.config, question: item.config.question, answers: item.config.answers } });
   }
   // Put them back in their old order: each lands where it was, because the ones before it are already back.
   else if (removed.kind === "questions") for (const x of removed.items) state.rounds[Math.min(x.r, state.rounds.length - 1)].modules.splice(x.i, 0, x.item);
@@ -435,7 +442,7 @@ function undoRemove() {
   removed = null; clearTimeout(undoTimer); render();
 }
 const undoToast = () => removed ? h("div", { class: "undo", id: "undo", role: "status" },
-  h("span", {}, removed.kind === "import" ? `The imported trivia replaced your ${removed.n} question${removed.n === 1 ? "" : "s"}.` : removed.kind === "move" ? `Moved ${removed.items.length} question${removed.items.length === 1 ? "" : "s"} to "${removed.to.title}".` : removed.kind === "round" ? `Removed "${removed.item.title}".` : removed.kind === "questions" ? `Removed ${removed.items.length} questions.` : "Removed the question."),
+  h("span", {}, removed.text ? removed.text : removed.kind === "import" ? `The imported trivia replaced your ${removed.n} question${removed.n === 1 ? "" : "s"}.` : removed.kind === "move" ? `Moved ${removed.items.length} question${removed.items.length === 1 ? "" : "s"} to "${removed.to.title}".` : removed.kind === "round" ? `Removed "${removed.item.title}".` : removed.kind === "questions" ? `Removed ${removed.items.length} questions.` : "Removed the question."),
   h("button", { class: "primary", onclick: undoRemove }, "Undo")) : null;
 
 /** After collapsing a long question from its bottom, bring its folded card back into view. */
@@ -481,10 +488,14 @@ function card(r, i, m) {
   const bad = saveProblems.filter((p) => p.round === r && p.question === i);
   if (bad.length) el.classList.add("bad");
   if (selected.has(m)) el.classList.add("picked");
-  const bar = first && (isConf || inRun)
+  const named = !isConf && isSetName(m.section, state.rounds); // called a confidence set, but made of ordinary questions
+  const bar = first && (isConf || inRun || named)
     ? h("div", { class: "runbar" }, h("strong", {}, isConf ? `Confidence set${secKey(m.section) ? ` · ${canon(m.section)}` : ""}` : canon(m.section)),
         h("span", { class: "muted" }, `${n} question${n === 1 ? "" : "s"}${isConf ? ` · values ${(m.config.poolValues ?? []).join(", ")}` : ""}`),
-        isConf ? runWarnings(head, n).map((w) => h("p", { class: "warnline" }, w)) : null)
+        isConf ? runWarnings(head, n).map((w) => h("p", { class: "warnline" }, w)) : null,
+        named ? h("p", { class: "warnline" }, n === 1 ? "This is an ordinary question with fixed points. To make a confidence set, tick at least two questions and press Confidence set."
+          : "These are ordinary questions with fixed points, so teams cannot spend confidence values on them.") : null,
+        named && n > 1 ? h("button", { onclick: () => { selected.clear(); for (const x of list.slice(i, i + n)) selected.add(x); bulk = "set"; render(); } }, "Make them a confidence set") : null)
     : null;
   const extras = {
     picker: m.type === "multiple_choice" && m.open ? correctPicker(m) : null,
@@ -640,7 +651,7 @@ function draftBanner() {
 // ---- selecting several questions at once ----
 const selected = new Set(); // question objects; not part of the trivia, so selecting never counts as a change
 let anchor = null; // the question ticked last, where a Shift-click range starts
-let bulk = null; // which bulk action's form is open: "move" | "guesses" | "time" | "section" | "remove"
+let bulk = null; // which bulk action's form is open: "move" | "points" | "set" | "guesses" | "time" | "section" | "remove"
 let confirming = null; // the question whose ✕ was pressed and is waiting for "Yes, remove it"
 
 /** Ticks or unticks a question; with Shift, every question from the last one ticked to this one, across rounds too. */
@@ -667,12 +678,74 @@ function roundPick(round) {
   return h("label", { class: "check roundpick" }, box, " Select all in this round");
 }
 
-/** Moves the selected questions, in their order, to a round: to its end, or in front of the question at `at`. `added` says the round was just made for them. */
-function moveSelected(round, at, added = false) {
+/** The selected questions with where each one is now, for putting them back. */
+function pickedPlaces() {
   const items = [];
   state.rounds.forEach((r, ri) => r.modules.forEach((m, i) => { if (selected.has(m)) items.push({ r: ri, round: r, i, item: m }); }));
+  return items;
+}
+const allValues = () => allMods().filter((m) => m.type === "confidence").map((m) => [m, [...(m.config.poolValues ?? [])]]);
+
+/** Notes the settings of these questions, so the change about to be made to all of them can be undone. */
+function rememberEdit(picked) {
+  const was = picked.map((m) => ({ m, section: m.section, maxGuesses: m.maxGuesses, timeLimit: m.timeLimit, config: Object.fromEntries(["points", "bonus"].filter((k) => k in m.config).map((k) => [k, m.config[k]])) }));
+  remember({ kind: "edit", was, values: allValues(), text: `Changed ${picked.length} question${picked.length === 1 ? "" : "s"}.` });
+}
+
+/** Copies the selected questions, in order, to just after the last of them, and selects the copies so they can be moved or changed next. */
+function duplicateSelected() {
+  const places = pickedPlaces(), last = places.at(-1);
+  const copies = places.map((x) => { const c = JSON.parse(JSON.stringify(x.item)); c.open = false; c._preview = false; return c; });
+  last.round.modules.splice(last.i + 1, 0, ...copies);
+  selected.clear(); for (const c of copies) selected.add(c);
+  anchor = copies.at(-1); bulk = null;
+  remember({ kind: "copies", items: copies, text: `Made ${copies.length === 1 ? "a copy" : `copies of ${copies.length} questions`}.` });
+  render();
+  const first = cardFor(copies[0]);
+  if (first.getBoundingClientRect().bottom > innerHeight - 200) first.scrollIntoView({ block: "center" });
+  const s = $("#bulkmsg"); if (s) s.textContent = `The ${copies.length === 1 ? "copy is" : "copies are"} selected now, just after the originals.`;
+}
+
+/** Turns the selected questions into one confidence set, side by side where the first of them is. */
+function makeSet(values) {
+  const items = pickedPlaces().map((x) => ({ ...x, was: { type: x.item.type, section: x.item.section, config: x.item.config } }));
+  const before = allValues(), n = items.length, { round, i, item: head } = items[0];
+  for (const r of state.rounds) r.modules = r.modules.filter((m) => !selected.has(m));
+  round.modules.splice(i, 0, ...items.map((x) => x.item));
+  // A set beside another with the same name would run into it, so this one gets a number.
+  const beside = [round.modules[i - 1], round.modules[i + n]].filter((m) => m?.type === "confidence").map((m) => secKey(m.section));
+  const base = head.type === "confidence" || isSetName(head.section, state.rounds) ? canon(head.section) || "Confidence Set" : "Confidence Set";
+  let name = base;
+  for (let k = 2; beside.includes(secKey(name)); k++) name = `${base} ${k}`;
+  for (const { item: m } of items) {
+    if (m.type !== "confidence") m._points = m.config.points;
+    const { question, answers, funFact } = m.config;
+    Object.assign(m, { type: "confidence", section: name, config: { question, answers, ...(funFact ? { funFact } : {}), poolValues: [...values] } });
+  }
+  finishSet(items, before, `Made a confidence set of ${n} questions.`);
+}
+
+/** Turns selected confidence questions back into ordinary ones, worth what they were before, or their place in the values. */
+function unmakeSet() {
+  const items = pickedPlaces().filter((x) => x.item.type === "confidence").map((x) => ({ ...x, was: { type: x.item.type, section: x.item.section, config: x.item.config } }));
+  const before = allValues();
+  items.forEach(({ item: m }, k) => {
+    const { question, answers, funFact, poolValues } = m.config;
+    Object.assign(m, { type: "text_qa", section: undefined, config: { question, answers, ...(funFact ? { funFact } : {}), points: m._points ?? (Number(poolValues?.[k]) || 1) } });
+  });
+  finishSet(items, before, `${items.length === 1 ? "That is now an ordinary question" : `Those ${items.length} are now ordinary questions`} with fixed points.`);
+}
+function finishSet(items, values, text) {
+  selected.clear(); anchor = null; bulk = null; confirming = null;
+  remember({ kind: "set", items, values, text });
+  render();
+}
+
+/** Moves the selected questions, in their order, to a round: to its end, or in front of the question at `at`. `added` says the round was just made for them. */
+function moveSelected(round, at, added = false) {
+  const items = pickedPlaces();
   if (!items.length) return;
-  const values = allMods().filter((m) => m.type === "confidence").map((m) => [m, [...(m.config.poolValues ?? [])]]);
+  const values = allValues();
   const before = at === undefined ? undefined : round.modules.slice(at).find((m) => !selected.has(m));
   for (const r of state.rounds) r.modules = r.modules.filter((m) => !selected.has(m));
   round.modules.splice(before ? round.modules.indexOf(before) : round.modules.length, 0, ...items.map((x) => x.item));
@@ -696,6 +769,7 @@ function bulkBar() {
       const raw = box.value.trim();
       const v = raw === "" ? undefined : Number(raw);
       if (v !== undefined && !(Number.isInteger(v) && v >= min && v <= max)) { msg.textContent = `Please type a whole number from ${min} to ${max}, or leave the box empty to use the default.`; return; }
+      rememberEdit(picked);
       for (const m of picked) m[key] = v === Number(def) ? undefined : v;
       done(v === undefined ? `The ${n} selected question${n === 1 ? " now uses" : "s now use"} the trivia's default: ${describe(def)}.` : `The ${n} selected question${n === 1 ? " now has" : "s now have"} ${describe(v)}.`);
     };
@@ -713,6 +787,8 @@ function bulkBar() {
       let name = select.value === "__new" ? canon(text.value) : select.value;
       if (select.value === "__new" && !name) { msg.textContent = "Please type a name for the new section."; return; }
       name = names.find((x) => secKey(x) === secKey(name)) ?? name; // the first spelling wins, as everywhere else
+      if (isSetName(name, state.rounds) && picked.some((m) => m.type !== "confidence")) { bulk = "set"; render(); return; } // a name alone would not make a set
+      rememberEdit(picked);
       for (const m of picked) m.section = name || undefined;
       done(name ? `The ${n} selected question${n === 1 ? " is" : "s are"} now in the section "${name}".` : `The ${n} selected question${n === 1 ? " is" : "s are"} no longer in a section.`);
     };
@@ -730,6 +806,59 @@ function bulkBar() {
         state.rounds.map((r) => { const here = picked.every((m) => r.modules.includes(m));
           return h("button", { disabled: here, title: here ? "The selected questions are already in this round" : null, onclick: () => moveSelected(r) }, r.title || "Untitled round"); }),
         h("button", { class: "primary", onclick: toNew }, "+ New round")));
+  }
+
+  function pointsForm() {
+    const able = picked.filter((m) => byType[m.type].fields.some((f) => f.key === "points"));
+    const skipped = n - able.length;
+    if (!able.length) return h("div", { class: "bulkform" }, h("p", { class: "warnline" }, "None of the selected questions has its own points: confidence questions use their values, and wagers use what the team bets."));
+    const how = h("select", { "aria-label": "How to change the points" }, h("option", { value: "set" }, "Set to"), h("option", { value: "times" }, "Multiply by"));
+    const now = [...new Set(able.map((m) => Number(m.config.points)))];
+    const box = h("input", { type: "number", min: 0, step: 0.5, value: now.length === 1 ? now[0] : "", placeholder: `Now ${Math.min(...now)} to ${Math.max(...now)}`, "aria-label": "Points" });
+    how.addEventListener("change", () => { box.value = ""; box.placeholder = how.value === "times" ? "For example 100" : ""; box.focus(); });
+    const apply = () => {
+      const v = Number(box.value), times = how.value === "times";
+      if (box.value.trim() === "" || !(v >= 0) || (times && v === 0)) { msg.textContent = times ? "Please type a number above 0." : "Please type a number from 0 to 1000."; return; }
+      const next = (old) => (times ? Math.round(Number(old) * v * 2) / 2 : v);
+      const all = able.flatMap((m) => [next(m.config.points), ...(times && "bonus" in m.config ? [next(m.config.bonus)] : [])]);
+      if (all.some((x) => !(x <= 1000 && Number.isInteger(x * 2)))) { msg.textContent = times ? `That would make a question worth ${Math.max(...all)}, and 1000 is the most it can be.` : "Points go from 0 to 1000, in halves at most."; return; }
+      rememberEdit(able);
+      for (const m of able) { m.config.points = next(m.config.points); if (times && "bonus" in m.config) m.config.bonus = next(m.config.bonus); }
+      done(times ? `Multiplied the points of ${able.length} question${able.length === 1 ? "" : "s"} by ${v}.` : `${able.length} question${able.length === 1 ? " is" : "s are"} now worth ${v} point${v === 1 ? "" : "s"}${able.length === 1 ? "" : " each"}.`);
+    };
+    box.addEventListener("keydown", (e) => { if (e.key === "Enter") apply(); });
+    return h("div", { class: "bulkform" }, h("label", {}, "Points"),
+      h("div", { class: "row" }, how, h("span", { class: "grow" }, box), h("button", { class: "primary", onclick: apply }, "Apply")), msg,
+      able.some((m) => m.type === "nsome") ? h("p", { class: "muted" }, "On an N-some, this is what each right item earns.") : null,
+      skipped ? h("p", { class: "muted" }, `${skipped} of the selected questions ${skipped === 1 ? "has no points of its own, so it stays as it is" : "have no points of their own, so they stay as they are"}.`) : null);
+  }
+
+  function setForm() {
+    const conf = picked.filter((m) => m.type === "confidence");
+    const others = picked.filter((m) => m.type !== "confidence" && m.type !== "text_qa");
+    const undoSet = conf.length ? h("button", { onclick: unmakeSet }, conf.length === n ? "Turn back into ordinary questions" : `Turn the ${conf.length} confidence question${conf.length === 1 ? "" : "s"} back into ordinary ones`) : null;
+    const intro = h("p", {}, "Teams spend each value once, on the question they feel surest about. The values replace these questions' own points.");
+    const no = others.length ? `Only Question and answer questions can go in a confidence set. ${others.length === 1 ? "One of the selected questions is" : `${others.length} of the selected questions are`} another kind (${[...new Set(others.map((m) => byType[m.type].label))].join(", ")}), so untick ${others.length === 1 ? "it" : "them"} first.`
+      : n < 2 ? "A confidence set needs at least two questions, so tick another one." : n > 10 ? "A confidence set can have 10 questions at most, so untick some." : null;
+    if (no) return h("div", { class: "bulkform" }, intro, h("p", { class: "warnline" }, no), undoSet ? h("div", { class: "row" }, undoSet) : null);
+    const have = conf[0]?.config.poolValues ?? [];
+    const worth = picked.reduce((a, m) => a + (m.type === "confidence" ? 0 : Number(m.config.points) || 0), 0) / Math.max(1, n - conf.length) * n;
+    const box = h("input", { type: "text", value: (have.length >= n ? have : suggestValues(n, worth || have.reduce((a, b) => a + Number(b), 0))).join(", "), "aria-label": "Confidence values" });
+    const apply = () => {
+      const values = box.value.split(/[\s,;]+/).filter(Boolean).map(Number);
+      const bad = values.some((v) => !(v > 0 && v <= 1000 && Number.isInteger(v * 2)));
+      if (bad) { msg.textContent = "Each value must be a number from 0.5 to 1000, in halves at most. Put commas between them."; return; }
+      if (values.length < n || values.length > 10) { msg.textContent = values.length < n ? `${n} questions need at least ${n} values, and there ${values.length === 1 ? "is" : "are"} only ${values.length}.` : "A confidence set can have 10 values at most."; return; }
+      makeSet(values);
+    };
+    box.addEventListener("keydown", (e) => { if (e.key === "Enter") apply(); });
+    const where = picked.map((m) => state.rounds.findIndex((r) => r.modules.includes(m)));
+    const at = state.rounds[where[0]].modules.indexOf(picked[0]);
+    const apart = where.some((r) => r !== where[0]) || picked.some((m, k) => state.rounds[where[0]].modules[at + k] !== m);
+    return h("div", { class: "bulkform" }, intro, h("label", {}, "Values, one for each question"),
+      h("div", { class: "row" }, h("span", { class: "grow" }, box), h("button", { class: "primary", onclick: apply }, conf.length === n ? "Update the set" : "Make the set")), msg,
+      apart ? h("p", { class: "muted" }, "The questions of a set must be next to each other, so they will be gathered where the first one is.") : null,
+      undoSet ? h("div", { class: "row" }, undoSet) : null);
   }
 
   function removeForm() {
@@ -751,11 +880,13 @@ function bulkBar() {
       h("button", { class: "linklike plain", onclick: () => { for (const m of all) selected.add(m); render(); } }, "Select all"),
       h("button", { class: "linklike plain", onclick: () => { selected.clear(); bulk = null; render(); } }, "Clear")),
     h("div", { class: "row" },
-      action("move", "Move to round"), action("guesses", "Guesses"), action("time", "Time limit"), action("section", "Section"), action("remove", "Remove", "danger")),
+      action("move", "Move to round"), h("button", { onclick: duplicateSelected }, "Duplicate"), action("points", "Points"), action("guesses", "Guesses"), action("time", "Time limit"), action("section", "Section"), action("set", "Confidence set"), action("remove", "Remove", "danger")),
     n && bulk === "move" ? moveForm() : null,
+    n && bulk === "points" ? pointsForm() : null,
     n && bulk === "guesses" ? numberForm("maxGuesses", { label: "Guesses per question", help: "How many guesses each team gets on these questions. 0 means unlimited, up to 20.", min: 0, max: 50, def: Number(state.settings.maxGuesses), describe: describeGuesses }) : null,
     n && bulk === "time" ? numberForm("timeLimit", { label: "Time limit in seconds", help: "How long these questions stay open. 0 means there is no timer.", min: 0, max: 3600, def: Number(state.settings.timeLimit), describe: describeTime }) : null,
     n && bulk === "section" ? sectionForm() : null,
+    n && bulk === "set" ? setForm() : null,
     n && bulk === "remove" ? removeForm() : null,
     h("p", { class: "muted", id: "bulkmsg", role: "status" }));
 }
