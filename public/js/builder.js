@@ -207,6 +207,11 @@ function drop(toRound, toIndex) {
   const list = state.rounds[toRound].modules;
   let mod;
   if (drag.from === "palette") mod = blank(drag.type, list[(toIndex ?? list.length) - 1]);
+  else if (selected.size > 1 && selected.has(state.rounds[drag.r].modules[drag.i])) { // dragging one selected question brings the others along
+    drag = null;
+    moveSelected(state.rounds[toRound], toIndex);
+    return;
+  }
   else { mod = state.rounds[drag.r].modules.splice(drag.i, 1)[0]; if (drag.r === toRound && toIndex !== undefined && drag.i < toIndex) toIndex--; }
   list.splice(toIndex ?? list.length, 0, mod);
   drag = null;
@@ -404,7 +409,7 @@ function badges(m) {
 }
 
 // ---- removing, with a way back ----
-let removed = null; // { kind: "question" | "round", r, i?, item } or { kind: "questions", items: [{ r, i, item }] }
+let removed = null; // { kind: "question" | "round", r, i?, item } or { kind: "questions" | "move", items: [{ r, i, item }] }
 let undoTimer;
 function remember(entry) {
   removed = entry;
@@ -414,13 +419,20 @@ function remember(entry) {
 function undoRemove() {
   if (!removed) return;
   if (removed.kind === "round") state.rounds.splice(removed.r, 0, removed.item);
+  else if (removed.kind === "move") {
+    const back = new Set(removed.items.map((x) => x.item));
+    for (const r of state.rounds) r.modules = r.modules.filter((m) => !back.has(m));
+    if (removed.added && !removed.added.modules.length) state.rounds = state.rounds.filter((r) => r !== removed.added); // the round made for them
+    for (const x of removed.items) (state.rounds.includes(x.round) ? x.round : state.rounds[Math.min(x.r, state.rounds.length - 1)]).modules.splice(x.i, 0, x.item);
+    for (const [m, values] of removed.values) m.config.poolValues = values; // joining another confidence set replaced them
+  }
   // Put them back in their old order: each lands where it was, because the ones before it are already back.
   else if (removed.kind === "questions") for (const x of removed.items) state.rounds[Math.min(x.r, state.rounds.length - 1)].modules.splice(x.i, 0, x.item);
   else state.rounds[Math.min(removed.r, state.rounds.length - 1)].modules.splice(removed.i, 0, removed.item);
   removed = null; clearTimeout(undoTimer); render();
 }
 const undoToast = () => removed ? h("div", { class: "undo", id: "undo", role: "status" },
-  h("span", {}, removed.kind === "round" ? `Removed "${removed.item.title}".` : removed.kind === "questions" ? `Removed ${removed.items.length} questions.` : "Removed the question."),
+  h("span", {}, removed.kind === "move" ? `Moved ${removed.items.length} question${removed.items.length === 1 ? "" : "s"} to "${removed.to.title}".` : removed.kind === "round" ? `Removed "${removed.item.title}".` : removed.kind === "questions" ? `Removed ${removed.items.length} questions.` : "Removed the question."),
   h("button", { class: "primary", onclick: undoRemove }, "Undo")) : null;
 
 /** After collapsing a long question from its bottom, bring its folded card back into view. */
@@ -431,14 +443,21 @@ function scrollToCard(r, i) {
 
 function card(r, i, m) {
   const def = byType[m.type];
-  const el = h("div", { class: "mod", draggable: "true" });
-  el.addEventListener("dragstart", (e) => { if (e.target !== el) return; drag = { from: "card", r, i }; e.dataTransfer.setData("text/plain", "m"); e.stopPropagation(); });
+  // An open question is dragged by its title row only. Firefox ignores where you click in a text box inside a draggable
+  // element and puts the cursor at the end, so nothing draggable may contain the boxes.
+  const el = h("div", { class: "mod", draggable: m.open ? null : "true" });
+  el.addEventListener("dragstart", (e) => {
+    if (e.target !== el && !e.target.classList?.contains("head")) return;
+    drag = { from: "card", r, i }; e.dataTransfer.setData("text/plain", "m"); e.dataTransfer.setDragImage(el, 20, 20); e.stopPropagation();
+  });
   el.addEventListener("dragover", (e) => { e.preventDefault(); e.stopPropagation(); el.classList.add("over"); });
   el.addEventListener("dragleave", () => el.classList.remove("over"));
   el.addEventListener("drop", (e) => { e.preventDefault(); e.stopPropagation(); drop(r, i); });
   const list = state.rounds[r].modules;
   const move = (d) => () => { const j = i + d; if (j < 0 || j >= list.length) return; [list[i], list[j]] = [list[j], list[i]]; render(); };
   const toggle = () => { m.open = !m.open; render(); };
+  const picking = selected.size > 0 && !m.open; // once something is ticked, clicking a folded question ticks it too
+  const press = (e) => { if (picking) pickQuestion(m, !selected.has(m), e.shiftKey); else toggle(); };
   const duplicate = () => { const copy = JSON.parse(JSON.stringify(m)); copy.open = true; copy._preview = false; list.splice(i + 1, 0, copy); render(); };
   const remove = () => { list.splice(i, 1); confirming = null; selected.delete(m); remember({ kind: "question", r, i, item: m }); render(); };
   const q = String(m.config.question ?? "").trim().split("\n")[0];
@@ -450,7 +469,7 @@ function card(r, i, m) {
   if (inRun) el.classList.add("inrun");
   const bad = saveProblems.filter((p) => p.round === r && p.question === i);
   if (bad.length) el.classList.add("bad");
-  if (selecting && selected.has(m)) el.classList.add("picked");
+  if (selected.has(m)) el.classList.add("picked");
   const bar = first && (isConf || inRun)
     ? h("div", { class: "runbar" }, h("strong", {}, isConf ? `Confidence set${secKey(m.section) ? ` · ${canon(m.section)}` : ""}` : canon(m.section)),
         h("span", { class: "muted" }, `${n} question${n === 1 ? "" : "s"}${isConf ? ` · values ${(m.config.poolValues ?? []).join(", ")}` : ""}`),
@@ -462,10 +481,11 @@ function card(r, i, m) {
   };
   mount(el, bar,
     bad.length ? h("div", { class: "badnote", role: "alert" }, bad.map((p) => h("p", {}, p.detail))) : null,
-    h("div", { class: "head" }, selecting ? h("input", { type: "checkbox", class: "pick", checked: selected.has(m), "aria-label": `Select question ${i + 1}`,
-      onchange: (e) => { if (e.target.checked) selected.add(m); else selected.delete(m); render(); } }) : null, h("strong", { class: "grow title", role: "button", tabindex: "0", "aria-expanded": m.open ? "true" : "false",
-      title: m.open ? "Click to collapse this question" : "Click to open this question",
-      onclick: toggle, onkeydown: (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(); } } },
+    h("div", { class: "head", draggable: m.open ? "true" : null }, h("input", { type: "checkbox", class: "pick", checked: selected.has(m), "aria-label": `Select question ${i + 1}`,
+      title: "Select this question. Hold Shift to select every question between this one and the last one you ticked.",
+      onclick: (e) => pickQuestion(m, e.target.checked, e.shiftKey) }), h("strong", { class: "grow title", role: "button", tabindex: "0", "aria-expanded": picking ? null : m.open ? "true" : "false", "aria-pressed": picking ? String(selected.has(m)) : null,
+      title: picking ? "Click to select this question, or press Edit to open it" : m.open ? "Click to collapse this question" : "Click to open this question",
+      onclick: press, onkeydown: (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); press(e); } } },
       h("span", { class: "chev", "aria-hidden": "true" }, m.open ? "▾" : "▸"), ` ${i + 1}. ${def.label}`), h("div", { class: "tools" }, h("span", { class: "group" },
       h("button", { class: m.open ? "collapse-btn" : "", onclick: toggle, "aria-expanded": m.open ? "true" : "false" }, m.open ? "▴ Collapse" : "Edit"),
       h("button", { onclick: () => { m._preview = !m._preview; render(); }, "aria-expanded": m._preview ? "true" : "false", title: "See it as a phone and the TV will show it" }, m._preview ? "Hide preview" : "Preview"),
@@ -486,7 +506,7 @@ function card(r, i, m) {
         defaulted(m, "maxGuesses", Number(state.settings.maxGuesses), { label: "Guesses for this question", help: "0 means unlimited (up to 20). Changing an answer uses a guess.", min: 0, max: 50, describe: describeGuesses }),
         defaulted(m, "timeLimit", Number(state.settings.timeLimit), { label: "Time limit in seconds", help: "0 means no timer: the question stays open until you close it.", min: 0, max: 3600, describe: describeTime })),
       h("button", { class: "collapsebar", onclick: () => { m.open = false; render(); scrollToCard(r, i); } }, "▴ Collapse this question"),
-    ] : h("div", { class: "sum", onclick: toggle }, h("span", {}, q || "(no question yet)"), badges(m)),
+    ] : h("div", { class: "sum", onclick: press }, h("span", {}, q || "(no question yet)"), badges(m)),
     m._preview ? previewBlock(r, i, m) : null);
   return el;
 }
@@ -607,10 +627,48 @@ function draftBanner() {
 }
 
 // ---- selecting several questions at once ----
-let selecting = false;
 const selected = new Set(); // question objects; not part of the trivia, so selecting never counts as a change
-let bulk = null; // which bulk action's form is open: "guesses" | "time" | "section" | "remove"
+let anchor = null; // the question ticked last, where a Shift-click range starts
+let bulk = null; // which bulk action's form is open: "move" | "guesses" | "time" | "section" | "remove"
 let confirming = null; // the question whose ✕ was pressed and is waiting for "Yes, remove it"
+
+/** Ticks or unticks a question; with Shift, every question from the last one ticked to this one, across rounds too. */
+function pickQuestion(m, on, range) {
+  const all = allMods();
+  const from = range ? all.indexOf(anchor) : -1, to = all.indexOf(m);
+  for (const x of from < 0 ? [m] : all.slice(Math.min(from, to), Math.max(from, to) + 1)) { if (on) selected.add(x); else selected.delete(x); }
+  anchor = m;
+  if (!selected.size) bulk = null;
+  render();
+  document.querySelectorAll(".mod input.pick")[to]?.focus({ preventScroll: true }); // the redraw replaced the box, so keyboard users keep their place
+}
+
+/** The tick box beside a round's title, for all its questions at once. Half-ticked when only some are selected. */
+function roundPick(round) {
+  const n = round.modules.filter((m) => selected.has(m)).length;
+  if (!round.modules.length) return null;
+  const box = h("input", { type: "checkbox", checked: n === round.modules.length, onchange: (e) => {
+    for (const m of round.modules) { if (e.target.checked) selected.add(m); else selected.delete(m); }
+    if (!selected.size) bulk = null;
+    render();
+  } });
+  box.indeterminate = n > 0 && n < round.modules.length;
+  return h("label", { class: "check roundpick" }, box, " Select all in this round");
+}
+
+/** Moves the selected questions, in their order, to a round: to its end, or in front of the question at `at`. `added` says the round was just made for them. */
+function moveSelected(round, at, added = false) {
+  const items = [];
+  state.rounds.forEach((r, ri) => r.modules.forEach((m, i) => { if (selected.has(m)) items.push({ r: ri, round: r, i, item: m }); }));
+  if (!items.length) return;
+  const values = allMods().filter((m) => m.type === "confidence").map((m) => [m, [...(m.config.poolValues ?? [])]]);
+  const before = at === undefined ? undefined : round.modules.slice(at).find((m) => !selected.has(m));
+  for (const r of state.rounds) r.modules = r.modules.filter((m) => !selected.has(m));
+  round.modules.splice(before ? round.modules.indexOf(before) : round.modules.length, 0, ...items.map((x) => x.item));
+  selected.clear(); anchor = null; bulk = null; confirming = null;
+  remember({ kind: "move", items, values, to: round, added: added ? round : null });
+  render();
+}
 
 function bulkBar() {
   const n = selected.size;
@@ -652,6 +710,17 @@ function bulkBar() {
       h("div", { class: "row" }, h("span", { class: "grow" }, select), h("button", { class: "primary", onclick: apply }, "Apply")), text, msg);
   }
 
+  function moveForm() {
+    const conf = picked.some((m) => m.type === "confidence");
+    const toNew = () => { const round = newRound(); state.rounds.push(round); moveSelected(round, undefined, true); };
+    return h("div", { class: "bulkform" }, h("p", {}, `Where should the ${n} selected question${n === 1 ? "" : "s"} go? ${n === 1 ? "It lands" : "They land"} at the end of the round, in the same order.`),
+      conf ? h("p", { class: "muted" }, "Moving a confidence question can change which confidence set it belongs to, and so which values it offers.") : null,
+      h("div", { class: "row" },
+        state.rounds.map((r) => { const here = picked.every((m) => r.modules.includes(m));
+          return h("button", { disabled: here, title: here ? "The selected questions are already in this round" : null, onclick: () => moveSelected(r) }, r.title || "Untitled round"); }),
+        h("button", { class: "primary", onclick: toNew }, "+ New round")));
+  }
+
   function removeForm() {
     const go = () => {
       const items = [];
@@ -667,11 +736,12 @@ function bulkBar() {
 
   return h("div", { class: "bulkbar", role: "region", "aria-label": "Change the selected questions" },
     h("div", { class: "row" },
-      h("strong", { class: "grow" }, n ? `${n} question${n === 1 ? "" : "s"} selected.` : "Tick the questions you want to change."),
+      h("strong", { class: "grow" }, `${n} question${n === 1 ? "" : "s"} selected.`),
       h("button", { class: "linklike plain", onclick: () => { for (const m of all) selected.add(m); render(); } }, "Select all"),
-      n ? h("button", { class: "linklike plain", onclick: () => { selected.clear(); bulk = null; render(); } }, "Clear") : null),
+      h("button", { class: "linklike plain", onclick: () => { selected.clear(); bulk = null; render(); } }, "Clear")),
     h("div", { class: "row" },
-      action("guesses", "Guesses"), action("time", "Time limit"), action("section", "Section"), action("remove", "Remove", "danger")),
+      action("move", "Move to round"), action("guesses", "Guesses"), action("time", "Time limit"), action("section", "Section"), action("remove", "Remove", "danger")),
+    n && bulk === "move" ? moveForm() : null,
     n && bulk === "guesses" ? numberForm("maxGuesses", { label: "Guesses per question", help: "How many guesses each team gets on these questions. 0 means unlimited, up to 20.", min: 0, max: 50, def: Number(state.settings.maxGuesses), describe: describeGuesses }) : null,
     n && bulk === "time" ? numberForm("timeLimit", { label: "Time limit in seconds", help: "How long these questions stay open. 0 means there is no timer.", min: 0, max: 3600, def: Number(state.settings.timeLimit), describe: describeTime }) : null,
     n && bulk === "section" ? sectionForm() : null,
@@ -722,6 +792,13 @@ function addRow(ri) {
     h("button", { class: "linklike plain", onclick: () => { addingTo = null; render(); } }, "Cancel"));
 }
 
+/** An empty round, named with the first number no other round is using. */
+function newRound() {
+  let n = state.rounds.length + 1;
+  while (state.rounds.some((r) => secKey(r.title) === `round ${n}`)) n++;
+  return { title: `Round ${n}`, modules: [] };
+}
+
 function questionsTab(total) {
   const all = allMods();
   return [
@@ -729,13 +806,13 @@ function questionsTab(total) {
       h("span", { class: "muted" }, `${total} question${total === 1 ? "" : "s"}`),
       blankCount() ? h("span", { class: "warnline" }, `${blankCount()} empty question${blankCount() === 1 ? "" : "s"}: fill ${blankCount() === 1 ? "it" : "them"} in or remove ${blankCount() === 1 ? "it" : "them"} before saving`) : null,
       h("span", { class: "grow" }),
-      total ? h("button", { class: selecting ? "collapse-btn" : "", onclick: () => { selecting = !selecting; selected.clear(); bulk = null; render(); } }, selecting ? "Stop selecting" : "Select questions") : null,
       total ? h("button", { onclick: () => { const open = !all.every((m) => m.open); for (const m of all) m.open = open; render(); } }, all.every((m) => m.open) ? "Collapse all" : "Expand all") : null,
       h("button", { onclick: exportJson }, "Export JSON"), h("button", { onclick: () => $("#file").click() }, "Import JSON"),
       !id && !total ? h("button", { onclick: loadSample }, "Load sample trivia") : null,
       h("input", { id: "file", type: "file", accept: "application/json,.json", style: "display:none", onchange: importFile })),
     total === 0 ? h("div", { class: "card note" }, h("strong", {}, "New here? "), "Add a question with + Add question below, or load the sample trivia to see a whole night put together. ",
       h("button", { class: "linklike plain", onclick: () => go("tips") }, "Tips and an example of every question type"), " are in their own tab.") : null,
+    total > 1 && !selected.size ? h("p", { class: "muted" }, "Tick questions to move or change several at once. Hold Shift to tick everything in between.") : null,
     typoCard(),
     h("div", { class: "builder" },
       h("aside", { class: "palette card" }, h("h2", {}, "Question types"), h("p", { class: "muted" }, "Drag onto a round, or click to add to the last round."),
@@ -754,8 +831,8 @@ function questionsTab(total) {
               if (r.modules.length && !confirm(`Remove "${r.title}" and its ${r.modules.length} question${r.modules.length === 1 ? "" : "s"}? You can undo it for a few seconds afterwards.`)) return;
               state.rounds.splice(ri, 1); remember({ kind: "round", r: ri, item: r }); render(); } }, "Remove round") : null),
           sum.count ? h("p", { class: "muted roundsum" }, `This round has ${sum.count} question${sum.count === 1 ? "" : "s"}, worth up to ${sum.points} point${sum.points === 1 ? "" : "s"}${sum.open ? " plus wagers" : ""}, and takes about ${formatMinutes(sum.minutes)}.`) : null,
-          zone, addRow(ri));
-      }), h("button", { onclick: () => { state.rounds.push({ title: `Round ${state.rounds.length + 1}`, modules: [] }); render(); } }, "+ Add round"))),
+          roundPick(r), zone, addRow(ri));
+      }), h("button", { onclick: () => { state.rounds.push(newRound()); render(); } }, "+ Add round"))),
   ];
 }
 
@@ -798,9 +875,9 @@ function render() {
     saveBar(),
     tabs(report),
     tab === "settings" ? settingsTab() : tab === "tips" ? helpCards() : tab === "ready" ? readyTab(report) : questionsTab(total),
-    tab === "questions" && selecting ? bulkBar() : null,
+    tab === "questions" && selected.size > 0 ? bulkBar() : null,
     undoToast());
-  document.body.classList.toggle("selecting", tab === "questions" && selecting);
+  document.body.classList.toggle("selecting", tab === "questions" && selected.size > 0);
   dirtyMark();
   note();
   requestAnimationFrame(fitPreviews);

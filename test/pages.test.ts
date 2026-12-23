@@ -155,3 +155,9 @@ test("a phone that is not at a table never gets a 401 or 403, whatever it asks (
   assert.match(js, /state\.gone/, "the game page goes home when told it is not at a table");
   assert.match(src("js/common.js"), /addEventListener\("gone"/, "the live stream stops on gone");
 });
+
+test("builder: an open question is dragged by its title row, so Firefox puts the cursor where you click in its boxes", () => {
+  const js = src("js/builder.js");
+  assert.match(js, /class: "mod", draggable: m\.open \? null : "true"/, "the card around the text boxes is not draggable while open");
+  assert.match(js, /class: "head", draggable: m\.open \? "true" : null/, "the title row is");
+});
