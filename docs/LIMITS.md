@@ -34,7 +34,7 @@ Everything the app limits, so nothing is a surprise. All of these are enforced b
 | An answer | 1 to 200 characters, with at least one letter or number (blank or punctuation-only answers are refused, and so are blank or punctuation-only accepted answers in the builder) |
 | Try an answer (builder) | 120 tries a minute per host; nothing is stored |
 | An N-some | 2 to 10 things to list, up to 30 accepted answers; only the first N things a team lists are scored, and the catch-all box is refused unless the question has it |
-| A question | up to 1200 characters; up to 20 accepted answers of up to 200 characters; a multiple choice has 2 to 6 options |
+| A question | up to 1200 characters; up to 200 accepted answers of up to 200 characters each; a multiple choice has 2 to 6 options |
 | A trivia | title up to 120 characters; up to 30 rounds; up to 50 questions per round |
 | Trivias per host | 100 (creating or duplicating beyond that is refused) |
 | Active sessions per host | 5 |

@@ -38,8 +38,8 @@ test("a trivia cannot be saved with anything past its limits", async () => {
   await no({ ...trivia(), title: "" }, "an empty title");
   await ok(trivia([q({ question: "x".repeat(1200) })]), "a 1200-character question");
   await no(trivia([q({ question: "x".repeat(1201) })]), "a 1201-character question");
-  await ok(trivia([q({ answers: Array(20).fill("a").map((x, i) => x + i) })]), "20 accepted answers");
-  await no(trivia([q({ answers: Array(21).fill("a").map((x, i) => x + i) })]), "21 accepted answers");
+  await ok(trivia([q({ answers: Array(200).fill("a").map((x, i) => x + i) })]), "200 accepted answers");
+  await no(trivia([q({ answers: Array(201).fill("a").map((x, i) => x + i) })]), "201 accepted answers");
   await no(trivia([q({ answers: [] })]), "no answers at all");
   await no(trivia([q({ answers: ["x".repeat(201)] })]), "a 201-character answer");
   await ok(trivia([q({ points: 1000 })]), "1000 points");

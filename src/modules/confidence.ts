@@ -1,10 +1,10 @@
 import { z } from "zod";
-import { answerText, QUESTION_MAX, detailFields, frameShape, normalize, type TriviaModule } from "./types.js";
+import { ANSWERS_MAX, answerText, QUESTION_MAX, detailFields, frameShape, normalize, type TriviaModule } from "./types.js";
 
 const config = z.object({
   ...frameShape,
   question: z.string().min(1).max(QUESTION_MAX),
-  answers: z.array(answerText).min(1).max(20),
+  answers: z.array(answerText).min(1).max(ANSWERS_MAX),
   /** What this question is about, listed on the slide before the set starts so teams can plan their values. */
   theme: z.string().max(100).optional(),
   poolId: z.string().min(1).max(30).default("confidence"),
