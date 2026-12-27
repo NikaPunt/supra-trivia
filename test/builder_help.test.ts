@@ -8,7 +8,7 @@ import { HostDirectory } from "../src/hosts.js";
 import { openDb } from "../src/db.js";
 import { buildApp } from "../src/app.js";
 // @ts-expect-error plain browser module with no types
-import { alsoAccept, maxPoints, readiness, roundSummary } from "../public/js/ready.js";
+import { alsoAccept, isSetName, maxPoints, namedOnly, readiness, roundSummary, suggestValues } from "../public/js/ready.js";
 
 // ---- the "Ready to host?" tab and the "Also accept" suggestions ----
 
@@ -145,4 +145,23 @@ test("routes: a practice session is started from the trivia, and Try an answer u
   assert.match((await t({ type: "nope", config: {}, value: {} })).error, /Unknown/);
   assert.match((await t({ type: "nsome", config: { question: "q", answers: ["a"] }, value: { items: ["a", "b", "c", "d"] } })).error, /at most 3/);
   assert.equal((await app.inject({ method: "POST", url: "/api/modules/try", headers: { origin: cfg.BASE_URL }, payload: {} })).statusCode, 401, "hosts only");
+});
+
+test("confidence sets: ordinary questions that only have the name are found, and the suggested values fit their points", () => {
+  const q = (section?: string, type = "text_qa") => ({ type, section, config: { question: "Q", answers: ["A"], points: 600 } });
+  const round = { title: "Round 1", modules: [q(), q("Confidence Set"), q("confidence  set"), q(), q("Lightning"), q("Bets", "confidence"), q("Bets", "confidence"), q("bets")] };
+  assert.deepEqual(namedOnly(round), [{ start: 1, end: 2 }, { start: 7, end: 7 }]);
+  assert.ok(isSetName("Confidence") && isSetName("Confidence Set 2") && !isSetName("Overconfidence") && !isSetName(""));
+  const said = readiness({ rounds: [round], settings: {} }).warnings.filter((w: { text: string }) => /ordinary question/.test(w.text));
+  assert.equal(said.length, 2);
+  assert.match(said[0].text, /questions 2 to 3/);
+
+  assert.deepEqual(suggestValues(4, 2600), [800, 600, 400, 200]);
+  assert.deepEqual(suggestValues(4, 16), [8, 6, 4, 2]);
+  assert.deepEqual(suggestValues(4, 4), [8, 6, 4, 2]);
+  for (let n = 2; n <= 10; n++) for (const points of [0, 10, 500, 10000]) {
+    const poolValues = suggestValues(n, points);
+    const mods = Array.from({ length: n }, () => ({ type: "confidence", section: "Confidence Set", config: { question: "Q", answers: ["A"], poolValues } }));
+    assert.ok(roundsSchema.safeParse([{ title: "R", modules: mods }]).success, `${n} questions, ${points} points: ${poolValues}`);
+  }
 });

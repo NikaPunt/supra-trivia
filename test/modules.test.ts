@@ -32,3 +32,16 @@ test("numeric_closest gives points to the nearest guess, ties share", () => {
   const r = m.scoreAll!(c, [{ playerId: "a", value: { value: 90 } }, { playerId: "b", value: { value: 110 } }, { playerId: "c", value: { value: 50 } }]);
   assert.deepEqual([r.get("a"), r.get("b"), r.get("c")], [3, 3, 0]);
 });
+
+test("a question can list 200 accepted answers, and the last one counts as much as the first", () => {
+  const answers = Array.from({ length: 200 }, (_, i) => `animal ${i + 1}`);
+  const rounds = (n: string[]) => [{ title: "R", modules: [
+    { type: "text_qa", config: { question: "q", answers: n, points: 3 } },
+    { type: "confidence", config: { question: "q", answers: n, poolValues: [4, 2] } },
+    { type: "wager", config: { question: "q", answers: n, maxWager: 5 } },
+    { type: "jeopardy", config: { category: "c", question: "q", answers: n, maxWager: 5 } },
+  ] }];
+  const saved = roundsSchema.parse(rounds(answers))[0]!.modules;
+  assert.equal(getModule("text_qa")!.score(saved[0]!.config, { text: "Animal 200!" }), 3);
+  assert.equal(roundsSchema.safeParse(rounds([...answers, "one more"])).success, false);
+});

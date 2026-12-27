@@ -280,7 +280,7 @@ test("forged requests: hostile stakes and wagers are refused with a clean error,
   assert.equal((await app.inject({ url: `/api/sessions/${id}`, headers: host })).json().answers[0].points, 20, "scored with the locked 20, not 999");
 
   // The host's own point awards are bounded too.
-  for (const points of [1001, -1001, 0.3, 1e9]) {
+  for (const points of [25_000.5, -25_001, 0.3, 1e9]) {
     const r = await act({ action: "review", answerId: "00000000-0000-4000-8000-000000000000", points });
     assert.equal(r.statusCode, 400, `a manual award of ${points} is refused`);
   }

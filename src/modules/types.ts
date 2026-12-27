@@ -79,6 +79,9 @@ export const NO_SUBSTANCE = "must have at least one letter or number, not just s
 /** A typed answer, whether a player's guess or an accepted answer in the builder. */
 export const answerText = z.string().min(1).max(200).refine(hasSubstance, { message: NO_SUBSTANCE });
 
+/** Accepted answers per question. Roomy enough for a "name any animal without a head" question, where every right answer is listed. */
+export const ANSWERS_MAX = 200;
+
 // ---- shared pieces ----
 // A question is one box of text and an answer. Clues, answer types and tiers are guidance for the person
 // writing the trivia (docs/GUIDELINES.md), not extra boxes, so players only ever see the question as written.

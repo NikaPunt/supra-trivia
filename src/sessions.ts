@@ -5,12 +5,14 @@ import { GameError, act, deckView, hostView, items, newGame, outline, type Game 
 import { roundsSchema, settingsSchema } from "./modules/index.js";
 
 const id = z.object({ id: z.uuid() });
+/** Only a guard against absurd numbers: the game itself limits a mark to twice what the question (at most an N-some of 11,000) or the theme is worth. */
+const MARK_MAX = 25_000;
 const actionSchema = z.union([
-  z.object({ action: z.enum(["begin", "close", "reopen", "reveal", "next", "end", "theme_reveal", "pause", "resume", "showclue", "lock", "unlock", "undo_next"]) }),
+  z.object({ action: z.enum(["begin", "close", "reopen", "reveal", "next", "end", "theme_reveal", "pause", "resume", "showclue", "startset", "lock", "unlock", "undo_next"]) }),
   z.object({ action: z.enum(["kick", "letin"]), playerId: z.uuid() }),
   z.object({ action: z.literal("extend"), seconds: z.number().int().min(5).max(600).optional() }),
-  z.object({ action: z.literal("review"), answerId: z.uuid(), points: z.number().min(-1000).max(1000).multipleOf(0.5) }),
-  z.object({ action: z.literal("theme_review"), guessId: z.uuid(), points: z.number().min(0).max(1000).multipleOf(0.5) }),
+  z.object({ action: z.literal("review"), answerId: z.uuid(), points: z.number().min(-MARK_MAX).max(MARK_MAX).multipleOf(0.5) }),
+  z.object({ action: z.literal("theme_review"), guessId: z.uuid(), points: z.number().min(0).max(MARK_MAX).multipleOf(0.5) }),
 ]);
 const MAX_ACTIVE_PER_HOST = 5;
 const MILESTONES = new Set(["begin", "end", "kick", "lock", "unlock", "letin", "theme_reveal", "undo_next"]);

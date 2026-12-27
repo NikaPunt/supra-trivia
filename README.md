@@ -69,7 +69,7 @@ Things the builder does for you:
 - **No surprises on the night.** A **Ready to host?** tab says how long the night will run, the most a team can score, when teams see scoreboards and when the secret theme goes public, which scoring rules this trivia will use, and what still needs checking (empty questions, a missing category, a right answer likely to show as "no match"), each linked to its question.
 - **See it before the room does.** **Preview** shows any question as a phone and the TV will show it. **Try an answer** shows whether the console would flag a guess as right, and the builder offers likely spellings to accept ("Beatles" for "The Beatles") in one click.
 - **Rehearse.** A **Practice run** opens the console with two bot teams, one always right and one always wrong, so the host can try every step before the real night.
-- **Reuse.** Duplicate any trivia or question, or export and import a trivia as JSON. Removing a question asks first, and a removed question or round can be brought back with **Undo**. **Select questions** ticks several at once to change their guesses, time limit or section together, or to remove them.
+- **Reuse.** Duplicate any trivia or question, or export and import a trivia as JSON. Removing a question asks first, and a removed question or round can be brought back with **Undo**. Tick several questions (Shift-click for a run of them, or a whole round at once) to move them to another round or a new one, to duplicate them or make them a confidence set, to change their points, guesses, time limit or section together, or to remove them.
 - **Writing advice.** The app is built around a set of trivia-writing rules: a famous answer with a lateral clue, a round curve of layups, sweet spots and stretches, and a quality checklist ([docs/GUIDELINES.md](docs/GUIDELINES.md), [docs/THEME_BANK.md](docs/THEME_BANK.md)).
 
 ## Four looks
@@ -102,7 +102,7 @@ Other protections: sign-in cookies are signed and can be revoked, requests are c
 
 ## Running it yourself
 
-You need Node 20 or newer (or Docker), an https address, and a Google OAuth client so hosts can sign in. There is exactly one running copy: live state is held in memory and the database is a single file, so do not scale it out.
+You need Node 22 or newer (or Docker), an https address, and a Google OAuth client so hosts can sign in. There is exactly one running copy: live state is held in memory and the database is a single file, so do not scale it out.
 
 ```bash
 npm install
@@ -127,13 +127,13 @@ The same page covers backups and restoring them, updating, monitoring and a hard
 
 | | |
 |---|---|
-| Server | Node 20+, TypeScript, Fastify 5, zod for validation, jose for signed sessions |
+| Server | Node 22+, TypeScript, Fastify 5, zod for validation, jose for signed sessions |
 | Storage | SQLite through better-sqlite3, one file; live games also held in memory and saved after every answer |
 | Live updates | Server-sent events to phones, the projector and the console, with a polling fallback when a proxy holds the stream back |
 | Front end | Plain JavaScript modules and one stylesheet. No framework and no build step |
 | Loading | Styles, scripts and API answers are compressed. The pages point at their files under a fingerprint of `public/`, so phones keep those files for a year and still get new ones the moment anything changes; fonts are kept too, and the fonts a look needs are asked for before the stylesheet has finished loading. See `src/assets.ts` |
 | Question types | One file each in `src/modules/`, registered in one place. The builder reads each type's fields from the server, so a new type needs no front-end code |
-| Tests | `npm test` runs the suite under `test/`; CI runs the typecheck, the tests on Node 20 and 22, a dependency audit and a Docker build on every push |
+| Tests | `npm test` runs the suite under `test/`; CI runs the typecheck, the tests on Node 22 and 24, a dependency audit, and a Docker build that is started and asked for a page on every push |
 
 ## Documentation
 

@@ -75,6 +75,8 @@ export interface Game {
   deadline?: number | null;
   /** For a two-step question (Final Jeopardy): the host has shown the question, so players can answer. */
   clueShown?: boolean;
+  /** A confidence set with themes is being introduced: its themes and values are on screen, and its first question is not yet. */
+  setIntro?: boolean;
   /** For a two-step question: the wager each player has locked in on the category alone. Cleared with the question. */
   wagers?: Record<string, number>;
   /** The host has paused the open question: the clock is frozen and answers are refused. */
@@ -142,7 +144,7 @@ export function canUndoNext(g: Game): boolean {
 }
 
 export type Action =
-  | { action: "begin" | "close" | "reopen" | "reveal" | "next" | "end" | "theme_reveal" | "pause" | "resume" | "showclue" | "lock" | "unlock" | "undo_next" }
+  | { action: "begin" | "close" | "reopen" | "reveal" | "next" | "end" | "theme_reveal" | "pause" | "resume" | "showclue" | "startset" | "lock" | "unlock" | "undo_next" }
   /** Clears a name's wrong-PIN lock, so its team can get back in at once. */
   | { action: "letin"; playerId: string }
   /** Gives the open question more time. */
@@ -234,6 +236,22 @@ export function groupPos(g: Game): { n: number; of: number } {
   let end = g.cursor;
   while (end + 1 < all.length && same(all[end + 1], cur)) end++;
   return { n: g.cursor - start + 1, of: end - start + 1 };
+}
+
+/**
+ * The slide before a confidence set: each question's theme in order, and the values to spend. Null unless the current question
+ * is the first of its set and at least one question in the set has a theme. Holds nothing of the questions or their answers.
+ */
+export function setIntroOf(g: Game): { themes: (string | null)[]; values: number[] } | null {
+  const all = items(g);
+  const cur = all[g.cursor];
+  if (!cur || cur.type !== "confidence") return null;
+  const same = (x: Item | undefined) => x?.type === "confidence" && x.roundIdx === cur.roundIdx && x.config.poolId === cur.config.poolId;
+  if (same(all[g.cursor - 1])) return null;
+  let end = g.cursor;
+  while (same(all[end + 1])) end++;
+  const themes = all.slice(g.cursor, end + 1).map((x) => String(x.config.theme ?? "").trim() || null);
+  return themes.some(Boolean) ? { themes, values: [...(cur.config.poolValues as number[])].sort((a, b) => b - a) } : null;
 }
 
 /** True when the current question is the last one of its round: the moment for a leaderboard. */
@@ -332,6 +350,7 @@ export function submit(g: Game, playerId: string, value: unknown, device?: strin
   const p = g.players.find((x) => x.id === playerId);
   if (!p || p.kicked) throw new GameError("you are not in this session", 403);
   if (g.phase !== "open") throw new GameError("answers are closed", 409);
+  if (g.setIntro) throw new GameError("the set has not started yet", 409);
   if (g.paused) throw new GameError("the game is paused for a moment", 409);
   // The server closes the question when time runs out; this covers the instant before it does.
   if (g.deadline && Date.now() > g.deadline + 1500) throw new GameError("time is up", 409);
@@ -472,6 +491,7 @@ function finishItem(g: Game): void {
   g.guessLog = [];
   g.wagers = {};
   g.clueShown = false;
+  g.setIntro = false;
 }
 
 // ---- the secret overall theme ----
@@ -549,8 +569,8 @@ const secondsFor = (g: Game, it: Item) => it.timeLimit ?? g.timeLimit ?? 0;
 
 /** Starts the countdown for the question that has just opened. */
 const twoStepOf = (it: Item | null) => (it ? getModule(it.type)?.twoStep : undefined);
-/** True once players can see the question: always, except while a two-step question is waiting for its wagers. */
-const clueOpen = (g: Game) => !twoStepOf(currentItem(g)) || !!g.clueShown;
+/** True once players can see the question: always, except while a two-step question is waiting for its wagers or a confidence set is being introduced. */
+const clueOpen = (g: Game) => !g.setIntro && (!twoStepOf(currentItem(g)) || !!g.clueShown);
 
 // ---- practice runs ----
 
@@ -597,13 +617,14 @@ function botsAnswer(g: Game): void {
 /** Resets the per-question state for a question that has just opened. */
 function openItem(g: Game): void {
   g.clueShown = !twoStepOf(currentItem(g));
+  g.setIntro = !!setIntroOf(g);
   g.wagers = {};
   startTimer(g);
 }
 
 function startTimer(g: Game): void {
   const it = currentItem(g);
-  // A two-step question has no clock until its question is shown.
+  // A two-step question, or a set being introduced, has no clock until its question is shown.
   const s = it && clueOpen(g) ? secondsFor(g, it) : 0;
   g.deadline = s > 0 ? Date.now() + s * 1000 : null;
   g.paused = false;
@@ -634,6 +655,7 @@ export function act(g: Game, a: Action): void {
     // The order is a waterfall: open, close, reveal, next. Each step needs the one before it.
     case "close":
       need(g.phase === "open", "question is not open");
+      need(!g.setIntro, "start the set first");
       need(clueOpen(g), "show the question first");
       if (g.practice) botsAnswer(g);
       g.phase = "closed";
@@ -648,6 +670,12 @@ export function act(g: Game, a: Action): void {
       if (g.practice) botsWager(g);
       g.clueShown = true;
       startTimer(g); // the answer clock starts now
+      break;
+    // The themes of a confidence set have been read out: its first question opens and its clock starts.
+    case "startset":
+      need(g.phase === "open" && !!g.setIntro, "there is no set waiting to start");
+      g.setIntro = false;
+      startTimer(g);
       break;
     case "reopen":
       need(g.phase === "closed", "only a closed question can be reopened");
@@ -669,6 +697,7 @@ export function act(g: Game, a: Action): void {
     // Pause freezes the clock and refuses answers, for an interruption; resume carries on with the time that was left.
     case "pause":
       need(g.phase === "open", "only an open question can be paused");
+      need(!g.setIntro, "nothing is running yet: start the set first");
       need(!g.paused, "already paused");
       g.pausedLeft = g.deadline ? Math.max(0, g.deadline - Date.now()) : null;
       g.deadline = null;
@@ -719,6 +748,7 @@ export function act(g: Game, a: Action): void {
       g.guessLog = u!.guessLog.filter((x) => !gone.has(x.playerId));
       g.wagers = keep(u!.wagers);
       g.clueShown = u!.clueShown;
+      g.setIntro = false; // the question gone back to was already on its answer
       if (u!.theme) {
         g.themeRevealed = false;
         g.themeGuesses = u!.theme.guesses.filter((x) => !gone.has(x.playerId));
@@ -828,8 +858,10 @@ function itemMeta(g: Game, full: boolean, playerId?: string) {
     stakeKey: mod.stake?.(it.config, [])?.key ?? (mod.twoStep ? "wager" : undefined),
     // Two-step questions: "wager" until the host shows the question, then "clue".
     ...(mod.twoStep ? { stage: shown ? "clue" : "wager", wagerMax: playerId ? wagerMax(g, it, playerId) : mod.twoStep.max(it.config) } : {}),
+    // The slide before a confidence set: themes and values only, until the host starts the set.
+    ...(g.setIntro ? { stage: "intro", intro: setIntroOf(g) } : {}),
     // The host always sees the whole question; everyone else sees it only once it has been shown.
-    public: mod.publicView(it.config, full || shown),
+    public: g.setIntro && !full ? { question: "" } : mod.publicView(it.config, full || shown),
     ...(revealed ? { solution: mod.solution(it.config), funFact: it.config.funFact } : {}),
     ...(full ? { config: it.config, points: mod.points(it.config), maxGuesses: it.maxGuesses ?? null } : {}),
   };
@@ -863,7 +895,7 @@ const themePublic = (g: Game) =>
 export function playerView(g: Game, playerId: string, device?: string) {
   const board = showBoard(g) ? ranking(g, g.phase === "revealed") : null;
   const it = currentItem(g);
-  const st = it && inPlay(g) ? stakeFor(g, it, playerId) : undefined;
+  const st = it && inPlay(g) && !g.setIntro ? stakeFor(g, it, playerId) : undefined;
   const mine = g.themeGuesses.filter((t) => t.playerId === playerId);
   return {
     ...base(g),
@@ -1071,6 +1103,8 @@ export function reviveGame(raw: unknown): Game {
   if (typeof g.endedAt !== "number") g.endedAt = null;
   // Games from before two-step questions had no such flag; for every other question the clue is always showing.
   if (g.clueShown === undefined && g.phase !== "lobby" && g.phase !== "ended") g.clueShown = !twoStepOf(currentItem(g));
+  // Games from before sets were introduced carry on at the question they were on.
+  g.setIntro = g.setIntro === true && g.phase === "open" && !!setIntroOf(g);
   g.v = GAME_VERSION;
   return g;
 }

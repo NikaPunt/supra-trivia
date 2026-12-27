@@ -1,11 +1,11 @@
 import { z } from "zod";
-import { answerText, QUESTION_MAX, detailFields, frameShape, normalize, type TriviaModule } from "./types.js";
+import { ANSWERS_MAX, answerText, QUESTION_MAX, detailFields, frameShape, normalize, type TriviaModule } from "./types.js";
 
 const config = z.object({
   ...frameShape,
   category: z.string().min(1).max(100),
   question: z.string().min(1).max(QUESTION_MAX),
-  answers: z.array(answerText).min(1).max(20),
+  answers: z.array(answerText).min(1).max(ANSWERS_MAX),
   maxWager: z.number().int().min(1).max(1000).default(20),
   capByScore: z.boolean().default(false),
   /** A team that wagers and then sends no answer loses the wager, like a wrong answer. */

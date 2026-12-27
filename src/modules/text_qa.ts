@@ -1,10 +1,10 @@
 import { z } from "zod";
-import { answerText, QUESTION_MAX, detailFields, frameShape, normalize, pointsField, pointsSchema, type TriviaModule } from "./types.js";
+import { ANSWERS_MAX, answerText, QUESTION_MAX, detailFields, frameShape, normalize, pointsField, pointsSchema, type TriviaModule } from "./types.js";
 
 const config = z.object({
   ...frameShape,
   question: z.string().min(1).max(QUESTION_MAX),
-  answers: z.array(answerText).min(1).max(20),
+  answers: z.array(answerText).min(1).max(ANSWERS_MAX),
   points: pointsSchema.default(1),
 });
 const answer = z.object({ text: answerText });

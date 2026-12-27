@@ -1,4 +1,4 @@
-import { $, api, connectionNote, enterIfChanged, h, keepAwake, live, mount, questionBlock, revealBlock, scene, art, scoreSign, stable, syncClock, themeNote, timerOf } from "./common.js";
+import { $, api, connectionNote, enterIfChanged, h, keepAwake, live, mount, introBlock, questionBlock, revealBlock, scene, art, scoreSign, stable, syncClock, themeNote, timerOf } from "./common.js";
 const id = new URLSearchParams(location.search).get("id");
 // The projector scales with the screen, so a 4K display is not a small column on a big black field.
 document.documentElement.classList.add("deck");
@@ -15,6 +15,7 @@ function render(s) {
     return mount($("#app"), art("tamada", { size: "wide" }), h("div", { class: "toast" }, h("span", { class: "geo" }, "გაუმარჯოს!"), h("span", { class: "plain" }, "Thanks for playing!")), themeNote(s.theme), board(s), foot(s));
   }
   const it = s.item;
+  if (it.stage === "intro") return mount($("#app"), introBlock(it), themeNote(s.theme), foot(s));
   // After a round the scores are what the room is looking at: the question gives way to a single line with its answer.
   if (s.leaderboard && s.phase === "revealed") {
     return mount($("#app"),
@@ -44,7 +45,7 @@ async function refresh() {
     lastRaw = raw;
     render(s);
     drawn = true;
-    enterIfChanged(`${s.number}:${s.phase}`, anim);
+    enterIfChanged(`${s.number}:${s.phase}:${s.item?.stage ?? ""}`, anim);
   } catch (e) {
     if (e.status === 401) { location.href = "/auth/login"; return; }
     lastRaw = ""; setTimeout(refresh, 3000); // forget what was drawn so the next good fetch redraws, and try again soon
