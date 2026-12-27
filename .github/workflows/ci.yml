@@ -12,7 +12,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        node: [20, 22, 24]
+        node: [22, 24]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -29,3 +29,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: docker build -t supra-trivia:ci .
+      # Building is not enough: start it, and wait for the health check, which touches the database.
+      - run: |
+          docker run -d --name app -p 3000:3000 \
+            -e BASE_URL=http://localhost:3000 -e SESSION_SECRET="$(openssl rand -base64 48)" \
+            -e GOOGLE_CLIENT_ID=ci -e GOOGLE_CLIENT_SECRET=ci -e HOSTS_JSON='{"admins":["ci@example.com"]}' \
+            supra-trivia:ci
+          for i in $(seq 1 20); do curl -fsS http://localhost:3000/healthz && exit 0; sleep 1; done
+          docker logs app; exit 1

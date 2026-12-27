@@ -4,7 +4,7 @@ The app is one small Node server with a SQLite file. Run it however suits you. T
 
 ## What every setup needs
 
-- **Node 20 or newer** (or Docker, which brings its own).
+- **Node 22 or newer** (or Docker, which brings its own).
 - **An https address** such as `https://trivia.example.com`. Google sign-in only works over https, and the app checks that requests come from this exact address. Every option below gives you one.
 - **A place to keep `data/`**, which holds the database. Back it up.
 - **Exactly one running copy.** Live game state is held in memory and the database is a single file, so do not scale it to several instances.

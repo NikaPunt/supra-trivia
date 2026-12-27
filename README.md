@@ -102,7 +102,7 @@ Other protections: sign-in cookies are signed and can be revoked, requests are c
 
 ## Running it yourself
 
-You need Node 20 or newer (or Docker), an https address, and a Google OAuth client so hosts can sign in. There is exactly one running copy: live state is held in memory and the database is a single file, so do not scale it out.
+You need Node 22 or newer (or Docker), an https address, and a Google OAuth client so hosts can sign in. There is exactly one running copy: live state is held in memory and the database is a single file, so do not scale it out.
 
 ```bash
 npm install
@@ -127,13 +127,13 @@ The same page covers backups and restoring them, updating, monitoring and a hard
 
 | | |
 |---|---|
-| Server | Node 20+, TypeScript, Fastify 5, zod for validation, jose for signed sessions |
+| Server | Node 22+, TypeScript, Fastify 5, zod for validation, jose for signed sessions |
 | Storage | SQLite through better-sqlite3, one file; live games also held in memory and saved after every answer |
 | Live updates | Server-sent events to phones, the projector and the console, with a polling fallback when a proxy holds the stream back |
 | Front end | Plain JavaScript modules and one stylesheet. No framework and no build step |
 | Loading | Styles, scripts and API answers are compressed. The pages point at their files under a fingerprint of `public/`, so phones keep those files for a year and still get new ones the moment anything changes; fonts are kept too, and the fonts a look needs are asked for before the stylesheet has finished loading. See `src/assets.ts` |
 | Question types | One file each in `src/modules/`, registered in one place. The builder reads each type's fields from the server, so a new type needs no front-end code |
-| Tests | `npm test` runs the suite under `test/`; CI runs the typecheck, the tests on Node 20, 22 and 24, a dependency audit and a Docker build on every push |
+| Tests | `npm test` runs the suite under `test/`; CI runs the typecheck, the tests on Node 22 and 24, a dependency audit, and a Docker build that is started and asked for a page on every push |
 
 ## Documentation
 
