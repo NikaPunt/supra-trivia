@@ -21,6 +21,12 @@ const undoNote = (s) => s.canUndo
   ? h("p", { class: "muted" }, "Pressed Next by mistake? ", h("button", { class: "linklike", onclick: () => { if (confirm("Go back to the previous question's answer? Its marks will be open to change again.")) act({ action: "undo_next" })(); } }, "Go back to the previous question"))
   : null;
 
+/** Shown during a pause. The projector follows it at once, and the choice is kept for the next pause. */
+const pausedQuestion = (s) => h("div", {},
+  h("label", { class: "check" },
+    h("input", { type: "checkbox", style: "width:auto", checked: !!s.pausedQuestion, onchange: (e) => act({ action: "pausedquestion", show: e.target.checked })() }), "Show question while paused"),
+  h("p", { class: "muted" }, "This changes the TV only. Phones always keep the question."));
+
 function controls(s) {
   const live = s.playerList.filter((p) => !p.kicked);
   const done = live.filter((p) => p.answered).length;
@@ -41,6 +47,7 @@ function controls(s) {
         const wagered = (s.wagers ?? []).filter((w) => w.wager !== null).length;
         return h("div", { class: "steps" },
           h("div", { class: "row" }, s.paused ? btn("Resume", { action: "resume" }, "primary") : [btn("Show the question", { action: "showclue" }, "primary"), btn("Pause", { action: "pause" })]),
+          s.paused ? pausedQuestion(s) : null,
           h("p", { class: wagered === live.length && live.length ? "ready" : "muted" }, `${wagered} of ${live.length} have wagered${wagered === live.length && live.length ? ": everyone is in" : ""}`),
           undoNote(s));
       }
@@ -49,7 +56,8 @@ function controls(s) {
       if (s.paused) {
         return h("div", { class: "steps" },
           h("div", { class: "row" }, btn("Resume", { action: "resume" }, "primary"), btn("Close answers", { action: "close" }), extend),
-          h("p", { class: "paused-text" }, s.timer?.left != null ? `Paused with ${clock(s.timer.left)} left. Answers are on hold.` : "Paused. Answers are on hold."));
+          h("p", { class: "paused-text" }, s.timer?.left != null ? `Paused with ${clock(s.timer.left)} left. Answers are on hold.` : "Paused. Answers are on hold."),
+          pausedQuestion(s));
       }
       return h("div", { class: "steps" },
         h("div", { class: "row" }, btn("Close answers", { action: "close" }, "primary"), btn("Pause", { action: "pause" }), extend),
@@ -61,8 +69,10 @@ function controls(s) {
         h("div", { class: "row" }, btn("Reveal the answer", { action: "reveal" }, "primary"), btn("Reopen answers", { action: "reopen" })),
         h("p", { class: "muted" }, `Answers are closed (${done} of ${live.length} answered).`));
     case "revealed":
+      if (s.scoresDue) return h("div", { class: "steps" }, btn("Show the scores", { action: "scores" }, "primary"),
+        h("p", { class: "muted" }, "Everyone is looking at the last answer of the round. You can still change any mark below."));
       return h("div", { class: "steps" }, btn(last ? "Finish the game" : s.roundEnd ? "Next round" : "Next question", { action: "next" }, "primary"),
-        h("p", { class: "muted" }, "You can still change any mark below until you press this."));
+        h("p", { class: "muted" }, last ? "Everyone is looking at the last answer. The final scores come next. You can still change any mark below until you press this." : "You can still change any mark below until you press this."));
     default:
       return h("div", { class: "steps" }, h("p", { class: "muted" }, "The session has ended."));
   }
@@ -255,7 +265,7 @@ function render(s) {
     : tab === "outline" ? outlinePanel(s)
     : [
         controls(s),
-        it ? h("div", {}, h("div", { class: "eyebrow", style: "margin-top:1.1rem" }, `${it.label}${s.roundEnd ? " · last of round: the scoreboard shows on reveal" : ""}`), it.stage === "intro" ? [introBlock(it), h("div", { class: "card" }, h("h2", {}, "The first question, which only you can see for now"), questionBlock(it, null))] : questionBlock(it, timerOf(s))) : null,
+        it ? h("div", {}, h("div", { class: "eyebrow", style: "margin-top:1.1rem" }, `${it.label}${s.number >= s.total ? " · last question: the final scores come after the answer" : s.roundEnd ? " · last of round: the scores come after the answer" : ""}`), it.stage === "intro" ? [introBlock(it), h("div", { class: "card" }, h("h2", {}, "The first question, which only you can see for now"), questionBlock(it, null))] : questionBlock(it, timerOf(s))) : null,
         it ? revealBlock(it) : null,
         it && it.stage !== "intro" ? (it.stage === "wager" ? wagersCard(s) : answersCard(s, it)) : null,
       ];

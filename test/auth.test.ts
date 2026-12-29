@@ -151,6 +151,8 @@ test("full live session over HTTP: join, rejoin by PIN, round-end boards, theme,
 
   await act(alice, { action: "close" });
   await act(alice, { action: "reveal" });
+  assert.equal((await state()).leaderboard, null, "the last answer of the round comes first");
+  assert.equal((await act(alice, { action: "scores" })).statusCode, 200);
   const r2 = await state();
   assert.equal(r2.theme.secret, "space", "approving the only player's guess means everyone found it, so it is out");
   assert.equal(r2.leaderboard[0].points, 4, "round-end board: 1 for q1 plus the 3 theme bonus");

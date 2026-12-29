@@ -126,10 +126,6 @@ header.bar {
 .brand b { font: 650 1.35rem/1 var(--display); font-variation-settings: var(--vs); }
 .brand small { font: 500 0.85rem/1 var(--body); color: var(--text-3); letter-spacing: 0.04em; }
 
-/* ---- the painted scene ---- */
-.scene { border: 1px solid var(--line-strong); border-radius: var(--radius); overflow: hidden; line-height: 0; background: #142252; max-width: 56rem; margin: 0 auto; }
-.scene svg { display: block; width: 100%; height: auto; min-height: 6.5rem; }
-.scene + h1, .scene + .toast { margin-top: 1rem; }
 
 /* ---- surfaces ---- */
 .mod .off input { opacity: .5; }
@@ -266,7 +262,7 @@ footer.foot { max-width: 44rem; margin: 0 auto; padding: 0 1rem 2rem; display: f
 .picker select { width: auto; min-height: 2.5rem; padding: 0.2rem 0.5rem; font-size: 0.95rem; letter-spacing: 0; text-transform: none; }
 
 /* ---- Pirosmani's painted scene belongs to Pirosmani ---- */
-html[data-design]:not([data-design="pirosmani"]) .scene, html[data-design]:not([data-design="pirosmani"]) .geo { display: none; }
+html[data-design]:not([data-design="pirosmani"]) .geo { display: none; }
 .plain { display: none; }
 html[data-design]:not([data-design="pirosmani"]) .plain { display: inline; }
 
@@ -479,14 +475,6 @@ html[data-design="pirosmani"] :is(button.primary, .btn.primary):disabled { box-s
 html[data-design="pirosmani"] .choices button { border-width: 2px; }
 
 /* small paintings and the big one */
-html[data-design="pirosmani"] :is(.scene, .plate) { border: max(3px, 0.2rem) solid #17110a; box-shadow: 0 0 0 max(2px, 0.14rem) var(--accent); border-radius: 2px; filter: url(#brush-soft); margin-block: 0.7rem 1.2rem; }
-html[data-design="pirosmani"] .scene { margin-inline: auto; }
-html[data-design="pirosmani"] .plate { position: relative; line-height: 0; overflow: hidden; background: #142252; margin-inline: auto; }
-html[data-design="pirosmani"] .plate svg { display: block; width: 100%; height: 100%; }
-html[data-design="pirosmani"] .plate.wide { max-width: 30rem; aspect-ratio: 8 / 5; }
-body.deck .plate.wide { max-width: min(46rem, 62vw); }
-html[data-design="pirosmani"] .plate.sm { max-width: 15rem; aspect-ratio: 8 / 5; }
-html[data-design="pirosmani"] .plate.thumb { width: 7rem; flex: none; aspect-ratio: 3 / 2; margin: 0; border-width: 2px; box-shadow: 0 0 0 1.5px var(--accent); }
 html[data-design="pirosmani"] .code { border: max(3px, 0.2rem) solid #17110a; box-shadow: 0 0 0 max(2px, 0.14rem) var(--accent); filter: url(#brush-soft); }
 html[data-design="pirosmani"] .hornmark { width: 2.4em; height: 1.6em; margin-left: 0.4em; align-self: center; }
 html[data-design="pirosmani"] .hornmark svg { width: 100%; height: 100%; display: block; }
@@ -517,13 +505,11 @@ html[data-design="pirosmani"] .sign .pos {
 html[data-design="pirosmani"] .sign .signhead + .rank .pos { background: var(--accent); color: var(--accent-ink); }
 html[data-design="pirosmani"] .sign .signhead + .rank .nm { font-weight: 700; color: var(--board-text); }
 html[data-design="pirosmani"] .sign .eyebrow { color: var(--board-2); }
-body.deck .signhead .plate.thumb { width: 9rem; }
 
 /* paused: the bear and the moon */
 .paused-note { display: flex; gap: 0.9rem; align-items: center; }
 .paused-note b { display: block; }
 .paused-banner { display: flex; align-items: center; justify-content: center; gap: 1.2rem; }
-html[data-design="pirosmani"] .paused-banner .plate.thumb { width: clamp(6rem, 12vw, 12rem); }
 
 /* a big screen gets a bigger brush: the wobble would otherwise vanish at 4K */
 @media (min-width: 2200px) {
@@ -531,7 +517,7 @@ html[data-design="pirosmani"] .paused-banner .plate.thumb { width: clamp(6rem, 1
   html[data-design="pirosmani"] :is(.board .where, .ft, .tabs)::before,
   html[data-design="pirosmani"] :is(.board .where, .tabs)::after,
   html[data-design="pirosmani"] h1::after { filter: url(#brush-big); }
-  html[data-design="pirosmani"] :is(.scene, .plate, .code) { filter: url(#brush-big-soft); }
+  html[data-design="pirosmani"] .code { filter: url(#brush-big-soft); }
   html[data-design="pirosmani"] body:not(:has(> header.bar))::before { height: 16px; background-size: 56px 16px; }
 }
 
@@ -786,3 +772,194 @@ body.deck .intro p.muted { font-size: max(13px, clamp(1.1rem, 1.7vw, 1.9rem)); }
 .preview .phone .intro .values > span:first-child { flex-basis: 100%; }
 @media (max-width: 640px) { .intro .values > span:first-child { flex-basis: 100%; } }
 .preview .frames + .frames { margin-top: 1.2rem; }
+
+/* ======================================================================
+   Pirosmani, the tavern. On the pages guests see (join, phone, projector) the screen is a wall in a small tavern: the game
+   hangs on it on a chalkboard, and the food is in the background. Outside there is a garden wall with a grapevine. The
+   pictures are in public/img/tavern and are painted by tools/paint-tavern.mjs. Nothing here has a black outline.
+   ====================================================================== */
+@font-face { font-family: "Kurale"; src: url("/fonts/kurale-latin-400-normal.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Sign Georgian"; src: url("/fonts/noto-sans-georgian-georgian-800-normal.woff2") format("woff2"); font-weight: 400 800; font-display: swap; unicode-range: U+10A0-10FF, U+1C90-1CBF, U+2D00-2D2F; }
+
+.said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.shopname { display: none; }
+
+[data-design="pirosmani"] .tavern {
+  --ground: #ece4d2; --bar: #ece4d2; --text: #1b150d; --text-2: #3d342a; --text-3: #51463a; --accent-text: #6e141a; --line: #cbbd9f; --line-strong: #8a7650;
+  --panel-2: #f8f1e0; --danger: #8a2a22; --ok: #3f4d39; --accent: #c88a3b; --accent-hover: #d69a4c; --accent-ink: #17100a;
+  --wall: url("img/tavern/linen.svg"); --title: #6e141a; --title-shade: #cbb98f;
+  --focus: 0 0 0 2px var(--ground), 0 0 0 4px var(--text);
+  position: relative; display: flow-root; min-height: 100vh; color: var(--text); background: var(--ground) var(--wall) 0 0 / 360px 360px; background-attachment: scroll;
+}
+@media (prefers-color-scheme: dark) {
+  [data-design="pirosmani"] .tavern {
+    --ground: #2c2219; --bar: #2c2219; --panel-2: #1a130d; --text: #e6dfcd; --text-2: #cfc7b5; --text-3: #bdb3a1; --accent-text: #e3b36a; --line: #4a3b2c; --line-strong: #8a7a62;
+    --danger: #ea8f7e; --ok: #a3b392; --wall: url("img/tavern/evening.svg"); --title: #e6dfcd; --title-shade: #6e141a;
+  }
+}
+
+/* a chalkboard in a wooden frame: whatever sits on it uses the board's own colours, on a light wall or a dark one */
+[data-design="pirosmani"] .tavern :is(#app, #host, #resume) {
+  --ground: #171614; --panel: #171614; --panel-2: #0d0c0b; --text: #e6dfcd; --text-2: #cfc7b5; --text-3: #b3aa9a; --accent-text: #e3b36a; --line: #3a352e; --line-strong: #8a7a62;
+  --danger: #ea8f7e; --ok: #a3b392; --title: #e3b36a; --title-shade: #000; --focus: 0 0 0 2px #171614, 0 0 0 4px #e3b36a;
+  color: var(--text); background: #171614 url("img/tavern/chalk.svg") 0 0 / 360px 360px; background-clip: padding-box;
+  border: 14px solid #5a3a1e; border-image: url("img/tavern/frame.svg") 14 stretch; border-radius: 0;
+}
+[data-design="pirosmani"] .tavern.tavern :is(.card, .note, .reveal, .hostcard)::after, [data-design="pirosmani"] .tavern.tavern h1::after,
+[data-design="pirosmani"] .tavern.tavern :is(.sign, .sign > .signhead)::before { content: none; }
+
+/* sign painter's letters */
+[data-design="pirosmani"] .tavern .painted { font-family: "Kurale", "Sign Georgian", Georgia, serif; font-weight: 400; letter-spacing: 0.02em; color: var(--title); -webkit-text-stroke: 0.035em currentColor; text-shadow: 0.06em 0.055em 0 var(--title-shade); }
+[data-design="pirosmani"] .painted .word { display: inline-block; white-space: nowrap; }
+[data-design="pirosmani"] .painted .ch { display: inline-block; transform: rotate(var(--turn)) scale(var(--size)); }
+
+/* buttons are little shop signs with cut corners */
+[data-design="pirosmani"] .tavern :is(button, .btn):not(.linklike):not(.tabs button):not(.sizer button) {
+  background: none; border: 11px solid transparent; border-image: url("img/tavern/button-plain.svg") 11 fill stretch; border-radius: 0; box-shadow: none; color: #e6dfcd; padding: 0.3rem 0.7rem; min-height: 3rem;
+}
+[data-design="pirosmani"] .tavern.tavern.tavern.tavern.tavern :is(button.primary, .btn.primary, .choices button.picked) { border-image-source: url("img/tavern/button-main.svg"); color: #17100a; }
+[data-design="pirosmani"] .tavern :is(button, .btn):hover:not(:disabled) { filter: brightness(1.1); }
+[data-design="pirosmani"] .tavern :is(button, .btn):active:not(:disabled) { transform: translateY(2px); }
+[data-design="pirosmani"] .tavern :is(button, .btn):focus-visible { outline: 3px solid var(--accent-text); outline-offset: 2px; box-shadow: none; }
+[data-design="pirosmani"] .tavern :is(input, select) { border-radius: 2px; min-height: 2.9rem; }
+
+/* outside: the garden wall and its vine run along the top */
+html[data-design="pirosmani"] body.tavern.tavern:not([data-place="outside"], .deck)::before { content: none; }
+[data-design="pirosmani"] .tavern[data-place="outside"]::before { content: ""; display: block; position: absolute; left: 0; right: 0; top: 0; bottom: auto; height: 142px; background: url("img/tavern/wall-top.svg") repeat-x center 0; pointer-events: none; z-index: 0; }
+[data-design="pirosmani"] .tavern[data-place="outside"]::after { content: ""; position: absolute; left: 0; right: 0; top: 112px; height: 186px; pointer-events: none; z-index: 0;
+  background: url("img/tavern/vine.svg") no-repeat calc(50% - 26rem) 0; }
+/* a narrow screen has no room beside the boards, so the vine stays on top of the wall */
+@media (max-width: 60rem) { [data-design="pirosmani"] .tavern[data-place="outside"]::after { content: none; } }
+[data-design="pirosmani"] .tavern main { position: relative; z-index: 1; }
+[data-design="pirosmani"] .tavern #hero { height: 112px; display: flex; align-items: center; justify-content: center; gap: 1.1rem; }
+[data-design="pirosmani"] .tavern .shopname { display: block; margin: 0; font-size: 2.7rem; line-height: 1; --title: #e6dfcd; --title-shade: #6e141a; }
+[data-design="pirosmani"] .tavern .shopname.ka { font-size: 1.55rem; --title: #e3b36a; }
+[data-design="pirosmani"] .tavern[data-place="outside"] main { padding-top: 0; }
+
+/* the join page */
+[data-design="pirosmani"] .tavern #join { background: none; border: 0; padding: 0 0.4rem; }
+[data-design="pirosmani"] .tavern #hero ~ h1.painted { margin-top: 2.9rem; }
+[data-design="pirosmani"] .tavern #host { margin-top: 1.8rem; }
+[data-design="pirosmani"] .tavern h1.painted { text-align: center; font-size: clamp(2rem, 7vw, 2.8rem); margin: 1.6rem 0 0.7rem; }
+[data-design="pirosmani"] .tavern #join button { width: 100%; font-size: 1.15rem; margin-top: 0.4rem; }
+
+/* a phone at the table: one board, hung from a nail, with the food on its shelf below */
+[data-design="pirosmani"] .tavern:not(.deck) #app { max-width: min(42rem, calc(100% - 1rem)); padding: 0.7rem 0.9rem 0.9rem; margin-top: 2.6rem; }
+[data-design="pirosmani"] .tavern #app::before { content: ""; position: absolute; left: 15%; right: 15%; top: calc(-14px - 2rem); height: 2.05rem; background: url("img/tavern/rope.svg") center bottom / 100% 100% no-repeat; }
+/* waiting in the lobby: the title is on the board, so less of the night sky shows above the wall */
+[data-design="pirosmani"] .tavern[data-place="outside"]:has(> #app)::before { top: -62px; }
+[data-design="pirosmani"] .tavern[data-place="outside"]:has(> #app)::after { top: 50px; }
+[data-design="pirosmani"] .tavern[data-place="outside"]:not(.deck) #app { margin-top: 8.2rem; }
+[data-design="pirosmani"] .tavern #app :is(.card, .note, .reveal) { background: none; border: 0; border-top: 2px solid var(--line); border-radius: 0; padding: 0.9rem 0 0; margin: 1rem 0 0; }
+[data-design="pirosmani"] .tavern #app .board + .card { border-top: 0; margin-top: 0; padding-top: 0; }
+[data-design="pirosmani"] .tavern #app .reveal { border-top-color: var(--ok); }
+[data-design="pirosmani"] .tavern:not(.deck) .foot { min-height: 104px; margin-top: 1.6rem; padding: 116px 0 1.4rem; background: url("img/tavern/shelf.svg") no-repeat center 0; }
+[data-design="pirosmani"] .tavern[data-place="outside"]:not(.deck) .foot { background: none; padding-top: 0; min-height: 0; }
+
+/* the projector: the board hangs in a wide opening, with food on the counter at both ends */
+[data-design="pirosmani"] .deck.tavern { min-height: 100vh; box-sizing: border-box; padding: 0 0 6vh; }
+/* the board stops above the counter, so the text shrinks to fit instead of the board covering the food */
+[data-design="pirosmani"] .deck.tavern[data-place="inside"] { padding-bottom: 13vh; }
+[data-design="pirosmani"] .deck.tavern[data-place="outside"]::after { background-position: 3vw 0; }
+[data-design="pirosmani"] .deck.tavern #app { width: 62vw; max-width: 62vw; margin: 8.5vh auto 0; padding: 1.2vw 2.2vw; border-width: 1.1vw; }
+[data-design="pirosmani"] .deck.tavern[data-place="outside"] #app { margin-top: 21vh; }
+[data-design="pirosmani"] .deck.tavern .code { background: none; border: 0; filter: none; color: #e3b36a; }
+[data-design="pirosmani"] .deck.tavern[data-place="inside"]::before { content: ""; position: fixed; left: 2.5vw; right: 2.5vw; top: 2.5vh; bottom: 8.5vh; height: auto; z-index: 0; display: block;
+  background: linear-gradient(rgb(13 12 11 / 0.22), rgb(13 12 11 / 0.22)), url("img/tavern/food-left.svg") left 1vw bottom 0 / 14vw auto no-repeat, url("img/tavern/food-right.svg") right 1vw bottom 0 / 14vw auto no-repeat, #0d0c0b url("img/tavern/cloth.svg"); }
+[data-design="pirosmani"] .deck.tavern[data-place="inside"]::after { content: ""; position: fixed; left: 1.2vw; right: 1.2vw; bottom: calc(8.5vh - 2.6vh); height: 2.8vh; z-index: 0; background: url("img/tavern/counter.svg") 0 0 / 100% 100% no-repeat; }
+[data-design="pirosmani"] .deck.tavern .foot { position: fixed; right: 2.5vw; bottom: 0.6vh; padding: 0; margin: 0; z-index: 1; }
+
+/* a long question on the projector: the food makes room for it (see fit() in js/deck.js) */
+[data-design="pirosmani"] .deck.tavern[data-place="inside"][data-board="wide"] { padding-bottom: 5.5vh; }
+[data-design="pirosmani"] .deck.tavern[data-place="inside"][data-board="wide"] #app { width: 90vw; max-width: 90vw; margin-top: 5.5vh; }
+[data-design="pirosmani"] .deck.tavern[data-place="inside"][data-board="wide"]::before { background: #0d0c0b url("img/tavern/cloth.svg"); bottom: 5vh; }
+[data-design="pirosmani"] .deck.tavern[data-place="inside"][data-board="wide"]::after { content: none; }
+
+/* the scores are the feast: a painted shop sign over a full table */
+[data-design="pirosmani"] .tavern[data-place="feast"] #app {
+  --text-2: #e6dfcd; --text-3: #d6cfbe; --accent: #e3b36a; --line: #4b617b; --line-strong: #8296ad; --panel-2: #1a2635;
+  background: #243447 url("img/tavern/cobalt.svg") 0 0 / 360px 360px; background-clip: padding-box; border-image: url("img/tavern/frame-sign.svg") 9 stretch; border-width: 9px;
+}
+[data-design="pirosmani"] .tavern[data-place="feast"] .sign.sign { background: none; }
+[data-design="pirosmani"] .tavern[data-place="feast"] .sign.sign .muted { color: var(--text-2); }
+[data-design="pirosmani"] .tavern[data-place="feast"] .toast { font-family: "Kurale", "Sign Georgian", Georgia, serif; font-weight: 400; text-shadow: 0.06em 0.055em 0 #0d0c0b; text-align: center; }
+[data-design="pirosmani"] .tavern[data-place="feast"] .toast + .geo { text-align: center; }
+[data-design="pirosmani"] .tavern[data-place="feast"]:not(.deck) .foot { background-image: url("img/tavern/feast-shelf.svg"); padding-top: 222px; }
+[data-design="pirosmani"] .deck.tavern[data-place="feast"] #app { border-width: 0.8vw; width: 66vw; max-width: 66vw; margin-top: 6vh; }
+[data-design="pirosmani"] .deck.tavern[data-place="feast"] { padding-bottom: calc(15.4vw + 1.5vh); }
+[data-design="pirosmani"] .deck.tavern.tavern[data-place="feast"]::before { content: ""; position: fixed; left: 2.5vw; right: 2.5vw; top: 2.5vh; bottom: 3vw; height: auto; z-index: 0; display: block; background: #0d0c0b url("img/tavern/cloth.svg"); }
+[data-design="pirosmani"] .deck.tavern.tavern[data-place="feast"]::after { content: ""; position: fixed; left: 0; right: 0; bottom: 0; height: 16.4vw; z-index: 0; background: url("img/tavern/feast-table.svg") center bottom / 100% auto no-repeat; }
+[data-design="pirosmani"] .deck.tavern[data-place="feast"] .foot { bottom: 0.4vh; --text-3: #3d342a; }
+[data-design="pirosmani"] .deck.tavern .sizer button { min-width: 28px; min-height: 28px; }
+
+/* the scores after a round: a chalkboard like the questions, over a counter that is half full */
+[data-design="pirosmani"] .tavern[data-place="scores"] .sign.sign { background: none; }
+[data-design="pirosmani"] .tavern[data-place="scores"] .sign.sign .muted { color: var(--text-2); }
+[data-design="pirosmani"] .deck.tavern[data-place="scores"] { padding-bottom: calc(8.5vh + 11.6vw); }
+[data-design="pirosmani"] .deck.tavern[data-place="scores"] #app { width: 66vw; max-width: 66vw; margin-top: 6.5vh; }
+[data-design="pirosmani"] .deck.tavern.tavern[data-place="scores"]::before { content: ""; position: fixed; left: 2.5vw; right: 2.5vw; top: 2.5vh; bottom: 8.5vh; height: auto; z-index: 0; display: block; background: url("img/tavern/half-counter.svg") center bottom / 97% auto no-repeat, #0d0c0b url("img/tavern/cloth.svg"); }
+[data-design="pirosmani"] .deck.tavern.tavern[data-place="scores"]::after { content: ""; position: fixed; left: 1.2vw; right: 1.2vw; bottom: 5.9vh; height: 2.8vh; z-index: 0; background: url("img/tavern/counter.svg") 0 0 / 100% 100% no-repeat; }
+
+/* paused: a bear leans in over the counter and interrupts the supra. On the projector he has the opening to himself
+   ("alone"), or stands beside the question if the host keeps it up ("board"). He is sized by width and height so he always fits. */
+[data-design="pirosmani"] .tavern .paused-banner { border: 0; font-family: "Kurale", Georgia, serif; font-weight: 400; text-transform: none; letter-spacing: 0.02em; padding: 0.2rem 0; margin: 0.6rem 0; text-shadow: 0.06em 0.055em 0 #000; }
+[data-design="pirosmani"] .deck.tavern.tavern[data-paused] { --u: min(97.6vw, 172vh); }
+[data-design="pirosmani"] .deck.tavern.tavern[data-paused]::before { background: #0d0c0b url("img/tavern/cloth.svg"); bottom: 8.5vh; }
+[data-design="pirosmani"] .deck.tavern.tavern[data-paused]::after { content: ""; position: fixed; left: 1.2vw; right: 1.2vw; bottom: calc(8.6vh - var(--u) * 0.05); height: calc(var(--u) * 0.4); z-index: 0;
+  background: url("img/tavern/bear-supra.svg") center bottom / var(--u) auto no-repeat, url("img/tavern/counter.svg") left 0 bottom calc(var(--u) * 0.05 - 2.7vh) / 100% 2.8vh no-repeat; }
+[data-design="pirosmani"] .deck.tavern.tavern[data-paused="alone"] { padding-bottom: 0; }
+[data-design="pirosmani"] .deck.tavern.tavern[data-paused="alone"] #app { background: none; border-color: transparent; border-image: none; margin-top: 5vh; }
+[data-design="pirosmani"] .deck.tavern.tavern[data-paused="alone"] #app::before { content: none; }
+[data-design="pirosmani"] .deck.tavern.tavern[data-paused="alone"] #app > :not(.paused-banner) { display: none; }
+[data-design="pirosmani"] .deck.tavern.tavern[data-paused="alone"] .paused-banner { font-size: 13vh; margin: 0; }
+[data-design="pirosmani"] .deck.tavern.tavern[data-paused="board"][data-place="inside"] { padding-bottom: calc(8.6vh + var(--u) * 0.062); }
+[data-design="pirosmani"] .deck.tavern.tavern[data-paused="board"]::after { background-image: url("img/tavern/bear-side.svg"), url("img/tavern/counter.svg"); background-position: right 0 bottom 0, left 0 bottom calc(var(--u) * 0.05 - 2.7vh); }
+[data-design="pirosmani"] .deck.tavern.tavern[data-paused="board"][data-place="inside"] #app { width: 58vw; max-width: 58vw; margin: 6.5vh auto 0 5vw; }
+[data-design="pirosmani"] .deck.tavern.tavern[data-paused="board"] .paused-banner { font-size: 2.6rem; }
+[data-design="pirosmani"] .deck.tavern.tavern[data-paused="board"] .foot { right: auto; left: 2.5vw; }
+[data-design="pirosmani"] .tavern[data-paused]:not(.deck) .foot { background: url("img/tavern/bear-shelf.svg") no-repeat center 0; padding-top: 222px; }
+/* the other looks have no bear, so when the question is down "Paused" sits in the middle of the screen */
+html:not([data-design="pirosmani"]) .deck[data-paused="alone"] .paused-banner { margin: 32vh 0; }
+
+/* the toastmaster stands behind the table at the end and lifts the horn; the sign hangs beside him */
+.peek { display: none; }
+[data-design="pirosmani"] .deck.tavern[data-place="feast"] #app { width: 60vw; max-width: 60vw; margin-left: 34.5vw; }
+[data-design="pirosmani"] .deck.tavern.tavern[data-place="feast"]::after { height: 46vw;
+  background: url("img/tavern/feast-table.svg") center bottom / 100% auto no-repeat, url("img/tavern/tamada.svg") left 3vw bottom 3.8vw / min(30vw, 62vh) auto no-repeat; }
+
+/* ======================================================================
+   The back room: the pages a host works on. The same wall, lettering and signs, but plain paper to read and edit on, one painted
+   button for the main action, and no food (only an empty list gets a visitor).
+   ====================================================================== */
+[data-design="pirosmani"] .backroom {
+  --ground: #ece4d2; --bar: #ece4d2; --panel: #f8f1e0; --panel-2: #fffaf0; --text: #1b150d; --text-2: #3d342a; --text-3: #51463a; --accent-text: #6e141a; --line: #cbbd9f; --line-strong: #8a7650;
+  --danger: #8a2a22; --ok: #3f4d39; --accent: #c88a3b; --accent-hover: #d69a4c; --accent-ink: #17100a; --title: #6e141a; --title-shade: #cbb98f; --wall: url("img/tavern/linen.svg");
+  color: var(--text); background: var(--ground) var(--wall) 0 0 / 360px 360px; background-attachment: scroll;
+}
+@media (prefers-color-scheme: dark) {
+  [data-design="pirosmani"] .backroom {
+    --ground: #2c2219; --bar: #2c2219; --panel: #1f1710; --panel-2: #15100b; --text: #e6dfcd; --text-2: #cfc7b5; --text-3: #bdb3a1; --accent-text: #e3b36a; --line: #4a3b2c; --line-strong: #8a7a62;
+    --danger: #ea8f7e; --ok: #a3b392; --title: #e6dfcd; --title-shade: #6e141a; --wall: url("img/tavern/evening.svg");
+  }
+}
+html[data-design="pirosmani"] .backroom header.bar {
+  --ground: #0d0c0b; --bar: #0d0c0b; --text: #e6dfcd; --text-2: #cfc7b5; --text-3: #b3aa9a; --accent-text: #e3b36a; --danger: #ea8f7e; --ok: #a3b392; --panel: #171614; --panel-2: #171614; --line: #3a352e; --line-strong: #8a7a62;
+  color: var(--text); background: #0d0c0b url("img/tavern/cloth.svg") 0 0 / 360px 360px; margin-bottom: 16px;
+}
+html[data-design="pirosmani"] .backroom header.bar::after { bottom: -14px; height: 16px; background: url("img/tavern/stones.svg") repeat-x 0 0; }
+[data-design="pirosmani"] .backroom .brand b { font-family: "Kurale", Georgia, serif; font-weight: 400; font-size: 1.6rem; text-shadow: 0.06em 0.055em 0 #6e141a; }
+[data-design="pirosmani"] .backroom .brand small { font-family: "Sign Georgian", Georgia, serif; font-weight: 800; color: #e3b36a; }
+[data-design="pirosmani"] .backroom h1.painted { font-family: "Kurale", "Sign Georgian", Georgia, serif; font-weight: 400; letter-spacing: 0.02em; color: var(--title); -webkit-text-stroke: 0.035em currentColor; text-shadow: 0.06em 0.055em 0 var(--title-shade); }
+html[data-design="pirosmani"] .backroom h1::after { content: none; }
+html[data-design="pirosmani"] .backroom :is(button.primary, .btn.primary) { background: none; border: 9px solid transparent; border-image: url("img/tavern/button-main.svg") 11 fill stretch; border-radius: 0; box-shadow: none; color: #17100a; padding: 0.15rem 0.25rem; }
+[data-design="pirosmani"] .backroom :is(button, .btn):focus-visible { outline: 3px solid var(--accent-text); outline-offset: 2px; box-shadow: none; }
+html[data-design="pirosmani"] .backroom .code { background: #243447 url("img/tavern/cobalt.svg") 0 0 / 360px 360px; background-clip: padding-box; border: 6px solid #c88a3b; border-image: url("img/tavern/frame-sign.svg") 9 stretch; border-radius: 0; box-shadow: none; filter: none; color: #e6dfcd; }
+[data-design="pirosmani"] .backroom .peek { display: block; flex: none; width: 13rem; aspect-ratio: 360 / 208; background: url("img/tavern/giraffe.svg") center top / 100% auto no-repeat; }
+[data-design="pirosmani"] .backroom .empty ~ .empty .peek { display: none; } /* one visitor is enough */
+@media (max-width: 30rem) { [data-design="pirosmani"] .backroom .empty { flex-direction: column; align-items: flex-start; } }
+
+/* a long list of teams: the table and the toastmaster make room for the sign, as the food does for a long question */
+[data-design="pirosmani"] .deck.tavern.tavern:is([data-place="feast"], [data-place="scores"])[data-board="wide"] { padding-bottom: 5.5vh; }
+[data-design="pirosmani"] .deck.tavern.tavern:is([data-place="feast"], [data-place="scores"])[data-board="wide"] #app { width: 90vw; max-width: 90vw; margin: 5.5vh auto 0; }
+[data-design="pirosmani"] .deck.tavern.tavern:is([data-place="feast"], [data-place="scores"])[data-board="wide"]::before { background: #0d0c0b url("img/tavern/cloth.svg"); bottom: 5vh; }
+[data-design="pirosmani"] .deck.tavern.tavern:is([data-place="feast"], [data-place="scores"])[data-board="wide"]::after { content: none; }

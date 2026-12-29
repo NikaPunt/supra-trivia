@@ -1,6 +1,8 @@
 import { test, mock } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { readFileSync, readdirSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { loadConfig } from "../src/config.js";
 import { signSession } from "../src/auth.js";
 import { HostDirectory } from "../src/hosts.js";
@@ -185,6 +187,17 @@ test("every look keeps its text readable: at least 4.5:1, on every surface and o
     "Paper and ink": { ...dark, ...block('html[data-design="paper"] {') },
     "Game show": { ...dark, ...block('html[data-design="show"] {') },
   };
+  // The tavern has its own surfaces: the wall, the boards on it, the host's pages and the bar above them.
+  const day = looks["Pirosmani, light"]!;
+  const sel = '[data-design="pirosmani"]';
+  Object.assign(looks, {
+    "Tavern wall by day": { ...day, ...block(`\n${sel} .tavern {`) },
+    "Tavern wall at night": { ...dark, ...block(`\n  ${sel} .tavern {`) },
+    "Tavern chalkboard": { ...day, ...block(`\n${sel} .tavern {`), ...block(`${sel} .tavern :is(#app, #host, #resume) {`), bar: "#171614" },
+    "Back room by day": { ...day, ...block(`\n${sel} .backroom {`) },
+    "Back room at night": { ...dark, ...block(`\n  ${sel} .backroom {`) },
+    "Back room bar": { ...day, ...block(`\n${sel} .backroom {`), ...block(`html${sel} .backroom header.bar {`) },
+  });
   const light = (hex: string) => {
     const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
     return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
@@ -198,6 +211,21 @@ test("every look keeps its text readable: at least 4.5:1, on every surface and o
   for (const [look, t] of Object.entries(looks)) for (const [fg, bg] of pairs) {
     const got = ratio(t[fg]!, t[bg]!);
     assert.ok(got >= 4.5, `${look}: --${fg} on --${bg} is ${got.toFixed(2)}:1`);
+  }
+});
+
+test("every page script loads: nothing is exported or imported that does not exist", () => {
+  const dir = new URL("../public/js/", import.meta.url);
+  const files = readdirSync(dir).filter((f) => f.endsWith(".js"));
+  const names = (list: string) => list.split(",").map((n) => n.trim()).filter(Boolean);
+  const exported = Object.fromEntries(files.map((f) => {
+    const js = src(`js/${f}`);
+    return [f, new Set([...[...js.matchAll(/^export (?:async )?(?:function\*?|const|let|class) ([\w$]+)/gm)].map((m) => m[1]!), ...[...js.matchAll(/^export \{([^}]*)\}/gm)].flatMap((m) => names(m[1]!).map((n) => n.split(" as ").pop()!))])];
+  }));
+  for (const f of files) {
+    execFileSync(process.execPath, ["--check", fileURLToPath(new URL(f, dir))], { stdio: "pipe" });
+    for (const m of src(`js/${f}`).matchAll(/^import \{([^}]*)\} from "\.\/([\w.]+)"/gm))
+      for (const n of names(m[1]!)) assert.ok(exported[m[2]!]?.has(n.split(" as ")[0]!), `${f} imports ${n} from ${m[2]}, which does not export it`);
   }
 });
 

@@ -1,5 +1,7 @@
-import { $, api, h, mount, scene } from "./common.js";
-$("#hero").append(scene());
+import { $, api, h, mount, painted, setPlace } from "./common.js";
+setPlace("outside");
+$("#hero").append(painted("p", "Trivia", { class: "shopname" }), painted("p", "ვიქტორინა", { class: "shopname ka", lang: "ka" }));
+$("h1").replaceWith(painted("h1", "Join the table"));
 $("#code").value = new URLSearchParams(location.search).get("code") ?? "";
 $("#join").addEventListener("submit", async (e) => {
   e.preventDefault();

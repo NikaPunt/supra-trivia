@@ -1,4 +1,4 @@
-import { $, api, emptyState, h, hostHeader, mount } from "./common.js";
+import { $, api, emptyState, h, hostHeader, mount, painted } from "./common.js";
 const me = await hostHeader($("#bar"));
 
 let shownPast = 5;
@@ -7,10 +7,10 @@ async function render() {
   const live = sessions.filter((s) => s.phase !== "ended");
   const past = sessions.filter((s) => s.phase === "ended");
   mount($("#app"),
-    h("h1", {}, "Your sessions"),
+    painted("h1", "Your sessions"),
     live.length ? live.map((s) => h("div", { class: "card row" }, h("strong", { class: "code", style: "font-size:1.4rem" }, s.code), h("span", { class: "grow" }, `${s.title} · ${s.players} players · ${s.phase}`),
       h("a", { class: "btn primary", href: `/session.html?id=${s.id}` }, "Open"))) : emptyState("No active sessions."),
-    h("div", { class: "row" }, h("h1", { class: "grow" }, "Your trivias"), h("a", { class: "btn primary", href: "/builder.html" }, "New trivia")),
+    h("div", { class: "row" }, painted("h1", "Your trivias", { class: "grow" }), h("a", { class: "btn primary", href: "/builder.html" }, "New trivia")),
     trivias.length ? trivias.map((t) => h("div", { class: "card row" }, h("span", { class: "grow" }, t.title, t.has_draft ? h("span", { class: "muted", title: "You have unsaved changes backed up for this trivia. Open it to restore them." }, " (draft)") : null),
       h("a", { class: "btn", href: `/builder.html?id=${t.id}` }, "Edit"),
       h("button", { title: "Make a copy to edit", onclick: async (e) => {
@@ -28,7 +28,7 @@ async function render() {
       } }, "Practice run"),
       h("button", { class: "danger", onclick: async () => { if (confirm(`Delete "${t.title}"?`)) { await api(`/api/trivias/${t.id}`, { method: "DELETE" }); render(); } } }, "Delete"))) : emptyState("No trivias yet."),
     // Finished sessions are kept: the scores, and what every team answered, stay readable and downloadable.
-    past.length ? [h("h1", {}, "Past sessions"),
+    past.length ? [painted("h1", "Past sessions"),
       past.slice(0, shownPast).map((s) => h("div", { class: "card row" }, h("span", { class: "grow" }, `${s.title} · ${new Date(s.createdAt).toLocaleDateString()} · ${s.players} players`), h("a", { class: "btn", href: `/record.html?id=${s.id}` }, "Record"))),
       past.length > shownPast ? h("button", { onclick: () => { shownPast += 20; render(); } }, `Show more (${past.length - shownPast} left)`) : null] : null,
     h("p", { class: "muted", style: "margin-top:2rem" }, "Signed in somewhere you should not be, or lost a device? ",

@@ -15,7 +15,7 @@ const start = (rounds: object[], extra: object = {}) => {
   act(g, { action: "begin" });
   return { g, ann };
 };
-const through = (g: any) => { for (const a of ["close", "reveal", "next"] as const) act(g, { action: a }); };
+const through = (g: any) => { for (const a of ["close", "reveal"] as const) act(g, { action: a }); if (hostView(g).scoresDue) act(g, { action: "scores" }); act(g, { action: "next" }); };
 
 test("a set with themes opens on its slide, with no clock, no answers and nothing of the question sent out", () => {
   const { g, ann } = start([{ title: "R", modules: [t("first"), conf("one", " Music "), conf("two"), conf("three", "Food")] }]);

@@ -87,6 +87,7 @@ test("the whole sample can be played from lobby to final scoreboard", () => {
     const hv = hostView(g);
     assert.ok(hv.answers.find((a) => a.nickname === "Ann")!.points > 0, `Ann is right on question ${i + 1} (${mod.label})`);
     assert.ok(hv.answers.find((a) => a.nickname === "Bob")!.points <= 0, `Bob is wrong on question ${i + 1}`);
+    if (hv.scoresDue) act(g, { action: "scores" });
     act(g, { action: "next" });
   }
   assert.equal(g.phase, "ended");

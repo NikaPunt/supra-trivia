@@ -21,7 +21,7 @@ function game(modules: object[], timeLimit = 0) {
   act(g, { action: "begin" });
   return { g, ann, bob };
 }
-const finish = (g: Game) => { if (g.phase === "open") act(g, { action: "close" }); act(g, { action: "reveal" }); act(g, { action: "next" }); };
+const finish = (g: Game) => { if (g.phase === "open") act(g, { action: "close" }); act(g, { action: "reveal" }); if (hostView(g).scoresDue) act(g, { action: "scores" }); act(g, { action: "next" }); };
 const options = (g: Game, id: string) => playerView(g, id).stake?.options ?? null;
 
 // A pile of values a hostile or buggy client might send where a number belongs.

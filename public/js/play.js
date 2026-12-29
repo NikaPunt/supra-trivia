@@ -1,5 +1,5 @@
 import { foldGuesses } from "./layout.js";
-import { $, api, describeAnswer, enterIfChanged, h, keepAwake, live, mount, introBlock, questionBlock, revealBlock, art, scoreSign, stable, syncClock, themeNote, timerOf } from "./common.js";
+import { $, api, describeAnswer, enterIfChanged, h, keepAwake, live, mount, introBlock, painted, questionBlock, revealBlock, scoreSign, setPlace, stable, syncClock, themeNote, timerOf } from "./common.js";
 
 // Typed text survives re-renders caused by live updates.
 const drafts = { items: [], extra: "", answer: "", theme: "", stake: "", key: "", seen: "", wager: "", seenWager: "" };
@@ -176,12 +176,12 @@ const foot = (state) => h("div", { class: "ft" }, h("span", {}, state.me), h("sp
 function render(state) {
   const key = `${state.number}:${state.phase === "lobby"}`;
   if (drafts.key !== key) { drafts.answer = ""; drafts.items = []; drafts.extra = ""; drafts.stake = ""; drafts.seen = ""; drafts.wager = ""; drafts.seenWager = ""; drafts.key = key; }
+  setPlace(state.phase === "lobby" ? "outside" : state.phase === "ended" ? "feast" : state.leaderboard ? "scores" : "inside", state.paused);
   if (state.phase === "lobby") {
-    return mount($("#app"), art("table", { size: "wide" }), h("h1", {}, state.title), h("p", { class: "muted" }, `Waiting for the host to begin. ${state.players} at the table.`), themeCard(state), foot(state));
+    return mount($("#app"), painted("h1", state.title), h("p", { class: "muted" }, `Waiting for the host to begin. ${state.players} at the table.`), themeCard(state), foot(state));
   }
   if (state.phase === "ended") {
-    return mount($("#app"), art("tamada", { size: "wide" }),
-      h("div", { class: "toast" }, h("span", { class: "geo" }, "გაუმარჯოს!"), h("span", { class: "plain" }, "That's a wrap!")),
+    return mount($("#app"), h("div", { class: "toast" }, h("span", { class: "geo" }, "გაუმარჯოს!"), h("span", { class: "plain" }, "That's a wrap!")),
       h("p", { class: "muted geo" }, "Gaumarjos! That's a wrap."),
       themeCard(state), board(state), foot(state));
   }
@@ -189,10 +189,12 @@ function render(state) {
   if (it.stage === "intro") {
     return mount($("#app"), introBlock(it), h("p", { class: "muted" }, "The first question appears when the host starts the set."), themeCard(state), foot(state));
   }
+  // After a round the scores have the screen to themselves, as on the projector.
+  if (state.leaderboard) return mount($("#app"), board(state), h("p", { class: "muted" }, "The last answer is under My answers."), themeCard(state), foot(state));
   const mine = state.myAnswers;
   mount($("#app"),
     questionBlock(it, timerOf(state)),
-    state.paused ? h("div", { class: "note paused-note" }, art("bear", { size: "thumb" }), h("div", {}, h("b", {}, "Paused"), h("p", {}, "The host will carry on in a moment. Your answer is safe."))) : null,
+    state.paused ? h("div", { class: "note paused-note" }, h("div", {}, h("b", {}, "Paused"), h("p", {}, "The host will carry on in a moment. Your answer is safe."))) : null,
     state.phase === "revealed"
       ? h("div", { class: "card" }, h("div", { class: "eyebrow" }, "Your answer"),
           mine.length
@@ -205,7 +207,7 @@ function render(state) {
           inputFor(state),
           it.stage === "wager" ? null : (guessHistory(state) ?? (state.guessesLeft !== null ? h("p", { class: "muted" }, `Guesses left: ${state.guessesLeft}`) : null))),
     revealBlock(it),
-    themeCard(state), board(state), foot(state));
+    themeCard(state), foot(state));
 }
 
 // ---- the two screens: the game, and the team's own finished questions (kept apart so it can't be mistaken for the live question) ----

@@ -83,6 +83,10 @@ export interface Game {
   paused?: boolean;
   /** Milliseconds that were left on the clock when it was paused, or null if the question has no timer. */
   pausedLeft?: number | null;
+  /** Whether the projector keeps the question up during a pause. The host switches it, and it stays that way for the rest of the game. */
+  pausedQuestion?: boolean;
+  /** At the end of a round: the last answer has had its moment, and the scores are up. Cleared with the question. */
+  scoresShown?: boolean;
   phase: Phase;
   /** Index into the flattened list of items; -1 in the lobby. */
   cursor: number;
@@ -144,12 +148,14 @@ export function canUndoNext(g: Game): boolean {
 }
 
 export type Action =
-  | { action: "begin" | "close" | "reopen" | "reveal" | "next" | "end" | "theme_reveal" | "pause" | "resume" | "showclue" | "startset" | "lock" | "unlock" | "undo_next" }
+  | { action: "begin" | "close" | "reopen" | "reveal" | "scores" | "next" | "end" | "theme_reveal" | "pause" | "resume" | "showclue" | "startset" | "lock" | "unlock" | "undo_next" }
   /** Clears a name's wrong-PIN lock, so its team can get back in at once. */
   | { action: "letin"; playerId: string }
   /** Gives the open question more time. */
   | { action: "extend"; seconds?: number }
   | { action: "kick"; playerId: string }
+  /** Keeps the question on the projector while the game is paused, or takes it down. */
+  | { action: "pausedquestion"; show: boolean }
   /** Host sets the points for an answer by hand: full, half, none, a lost wager, or any amount in halves. */
   | { action: "review"; answerId: string; points: number }
   | { action: "theme_review"; guessId: string; points: number };
@@ -492,6 +498,7 @@ function finishItem(g: Game): void {
   g.wagers = {};
   g.clueShown = false;
   g.setIntro = false;
+  g.scoresShown = false;
 }
 
 // ---- the secret overall theme ----
@@ -687,6 +694,13 @@ export function act(g: Game, a: Action): void {
       scorePending(g);
       g.phase = "revealed";
       break;
+    // After the last answer of a round, the scores are a step of their own. The end of the game goes straight to the final scores.
+    case "scores":
+      need(g.phase === "revealed", "reveal the answer first");
+      need(isRoundEnd(g) && g.cursor + 1 < items(g).length, "the scores come at the end of a round");
+      need(!g.scoresShown, "the scores are already showing");
+      g.scoresShown = true;
+      break;
     case "extend": {
       need(g.phase === "open" && (!!g.deadline || (!!g.paused && g.pausedLeft != null)), "no timer is running on this question");
       const add = Math.min(Math.max(a.seconds ?? 30, 5), 600) * 1000;
@@ -709,8 +723,13 @@ export function act(g: Game, a: Action): void {
       g.paused = false;
       g.pausedLeft = null;
       break;
+    case "pausedquestion":
+      need(g.phase !== "ended", "session has ended");
+      g.pausedQuestion = a.show;
+      break;
     case "next":
       need(g.phase === "revealed", g.phase === "open" || g.phase === "closed" ? "reveal the answer first" : "session is not running");
+      need(!scoresDue(g), "show the scores first");
       // Going into round two, or finishing, makes the theme public.
       if ((items(g)[g.cursor + 1]?.roundIdx ?? Infinity) >= 1) needThemeGuessesMarked(g);
       const before: UndoPoint = {
@@ -749,6 +768,7 @@ export function act(g: Game, a: Action): void {
       g.wagers = keep(u!.wagers);
       g.clueShown = u!.clueShown;
       g.setIntro = false; // the question gone back to was already on its answer
+      g.scoresShown = false;
       if (u!.theme) {
         g.themeRevealed = false;
         g.themeGuesses = u!.theme.guesses.filter((x) => !gone.has(x.playerId));
@@ -867,8 +887,11 @@ function itemMeta(g: Game, full: boolean, playerId?: string) {
   };
 }
 
-/** Leaderboards appear at the end of each round and at the end of the game, never after every question. */
-const showBoard = (g: Game) => g.phase === "ended" || (g.phase === "revealed" && isRoundEnd(g));
+/** Leaderboards appear at the end of each round, once its last answer has been shown, and at the end of the game: never after every question. */
+const showBoard = (g: Game) => g.phase === "ended" || (g.phase === "revealed" && !!g.scoresShown);
+
+/** The last answer of a round is up and its scores are still to come. Not at the end of the game, where the final scores follow. */
+const scoresDue = (g: Game) => g.phase === "revealed" && !g.scoresShown && isRoundEnd(g) && g.cursor + 1 < items(g).length;
 
 const base = (g: Game) => ({
   code: g.code, title: g.title, phase: g.phase, number: g.cursor + 1, total: items(g).length,
@@ -937,6 +960,7 @@ export function deckView(g: Game) {
   const board = showBoard(g) ? ranking(g, g.phase === "revealed") : null;
   return {
     ...base(g),
+    pausedQuestion: !!g.pausedQuestion,
     item: itemMeta(g, false),
     theme: themePublic(g),
     answered: new Set(g.answers.map((a) => a.playerId)).size,
@@ -958,11 +982,13 @@ export function hostView(g: Game) {
     practice: !!g.practice,
     maxGuesses: g.maxGuesses,
     locked: !!g.locked,
+    pausedQuestion: !!g.pausedQuestion,
     canUndo: canUndoNext(g),
     // Teams that wagered and sent no answer, and what that costs them (Final Jeopardy with the rule on).
     forfeits: [...forfeits(g)].map(([pid, lost]) => ({ nickname: nick.get(pid) ?? "?", lost })),
     item: itemMeta(g, true),
     roundEnd: inPlay(g) ? isRoundEnd(g) : false,
+    scoresDue: scoresDue(g),
     wagers: twoStepOf(it) ? g.players.filter((p) => !p.kicked).map((p) => ({ nickname: p.nickname, wager: g.wagers?.[p.id] ?? null })) : null,
     playerList: g.players.map((p) => ({ id: p.id, nickname: p.nickname, kicked: p.kicked, answered: answered.has(p.id), hasPin: !!p.pin, pinLocked: (p.pinLockedUntil ?? 0) > Date.now() })),
     answers: g.answers.map((a) => ({

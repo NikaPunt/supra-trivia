@@ -1,4 +1,4 @@
-import { $, api, h, hostHeader, mount } from "./common.js";
+import { $, api, h, hostHeader, mount, painted } from "./common.js";
 await hostHeader($("#bar"));
 const id = new URLSearchParams(location.search).get("id");
 const when = (t) => (t ? new Date(t).toLocaleString() : "");
@@ -56,7 +56,7 @@ try {
   const recorded = new Set(r.records.filter((x) => x.kind === "question").map((x) => x.data.number));
   const bare = r.history.filter((x) => !recorded.has(x.number)); // finished before answers were kept
   mount($("#app"),
-    h("div", { class: "row" }, h("div", { class: "grow" }, h("h1", {}, r.title), h("p", { class: "muted" }, `Room ${r.code} · hosted by ${r.host} · opened ${when(r.createdAt)}${r.endedAt ? ` · ended ${when(r.endedAt)}` : ` · ${r.phase}, still running`}`)),
+    h("div", { class: "row" }, h("div", { class: "grow" }, painted("h1", r.title), h("p", { class: "muted" }, `Room ${r.code} · hosted by ${r.host} · opened ${when(r.createdAt)}${r.endedAt ? ` · ended ${when(r.endedAt)}` : ` · ${r.phase}, still running`}`)),
       h("button", { onclick: () => download(`${name}.csv`, "text/csv;charset=utf-8", toCsv(r)) }, "Download CSV"),
       h("button", { onclick: () => download(`${name}.json`, "application/json", JSON.stringify(r, null, 2)) }, "Download JSON"),
       r.phase !== "ended" ? h("a", { class: "btn primary", href: `/session.html?id=${id}` }, "Back to the console") : null),

@@ -66,13 +66,13 @@ The look takes its cue from the paintings of Niko Pirosmani (ნიკო ფი
 
 | Idea in the paintings | Where it shows up |
 |---|---|
-| Black oilcloth ground | The base colour (`--ground`), not a "dark mode" afterthought |
-| Flat fields of colour: ochre, olive, midnight blue, vermilion, cream | The palette tokens at the top of `public/styles.css`; primary buttons are ochre, danger is vermilion, success is olive |
-| The night sky, banded clouds, black birds, the vine pergola and feast table, the man in the red shirt and straw hat | `scene()` in `public/js/common.js`, an original flat SVG shown on the join page and the projector's lobby |
-| Feasts, the toastmaster, animals | Small original paintings in `public/js/art.js`: the laid table (a phone's lobby), the toastmaster (final screens), the bear and moon (paused), a still life (scoreboards between rounds), the giraffe (empty lists) |
-| Painted signboards | The scoreboard is a midnight-blue sign with an ochre frame, hanging from a beam, and the room code is a small sign. The question itself stays on the open page, where long text reads best |
-| The cream tablecloth | The light theme, used automatically when the device is set to light |
-| Hand-lettered type | Fraunces (soft, slightly wonky axes) for display, Alegreya Sans for text, Noto Georgian faces for Georgian script |
+| Tavern signs and black oilcloth | Every screen is a wall in a small Georgian tavern. Light mode is linen plaster by day, dark mode is brown plaster at night, and the pictures hang in black openings |
+| Outside and inside | Joining and the lobby are outside, by a garden wall with a grapevine. Questions are inside, on a framed chalkboard with a little food in the background. The final scores are a feast. `setPlace()` in `public/js/common.js` says which |
+| Painted signboards | The final scores and room codes are cobalt shop signs, buttons are small signs with cut corners, and titles are uneven sign lettering (`painted()` in `public/js/common.js`, set in Kurale) |
+| Large, still figures that look straight at you | The toastmaster raises a horn over the final scores, a bear interrupts the feast while the game is paused, and a giraffe looks for food in an empty list |
+| The host's pages | The same wall and lettering, with plain paper to read and edit on, and no food |
+
+The pictures are original. `tools/paint-tavern.mjs` paints them into `public/img/tavern/`: flat shapes with short brushstrokes inside, and no black outlines. Run it again after changing it. On the projector the sign never touches the food, and a long question pushes the food out before its text gets small (`fit()` in `public/js/deck.js`).
 
 ## Georgian touches (Pirosmani look only)
 - "ვიქტორინა" (viktorina, quiz) beside the wordmark.
@@ -81,9 +81,9 @@ The look takes its cue from the paintings of Niko Pirosmani (ნიკო ფი
 The other three looks show none of this.
 
 ## Fonts
-All self-hosted from `public/fonts/` (nothing loads from a third party), all SIL Open Font License 1.1: Fraunces, Alegreya Sans, Noto Georgian, and Bricolage Grotesque (Game show). Licence texts are in that folder.
+All self-hosted from `public/fonts/` (nothing loads from a third party), all SIL Open Font License 1.1: Fraunces, Alegreya Sans, Noto Georgian, Kurale (sign lettering), and Bricolage Grotesque (Game show). Licence texts are in that folder.
 
 ## Changing it
 - Colours: the `:root` block at the top of `public/styles.css` (and the light-mode override just below it).
-- The scene: the `SCENE` string in `public/js/common.js`. It uses fixed colours on purpose, like a framed painting.
-- The painting itself is not reproduced; the scene is original artwork in a similar palette and manner.
+- The pictures: `tools/paint-tavern.mjs`. They use fixed colours on purpose, like paintings.
+- His paintings are not reproduced; the pictures are original artwork in a similar palette and manner.
