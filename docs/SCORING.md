@@ -13,7 +13,7 @@
 
 ## Hidden until it is over
 Players never see whether an answer was right, what it earned, or any scoreboard until the host reveals the question. They only see their guesses left.
-**Scoreboards appear only at the end of each round and at the end of the game** so no one can watch their score move mid-round.
+**Scoreboards appear only at the end of each round, after its last answer has been shown, and at the end of the game** so no one can watch their score move mid-round.
 
 ## Limits
 Confidence values, wagers and every other bound are enforced by the server, not the phone. See [LIMITS.md](LIMITS.md).

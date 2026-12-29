@@ -146,6 +146,7 @@ test("a right theme guess is never lost because the host had not marked it", () 
   submitTheme(g, b.id, "the cosmos");
   act(g, { action: "close" });
   act(g, { action: "reveal" });
+  act(g, { action: "scores" });
   says(() => act(g, { action: "next" }), /1 theme guess is still waiting/);
   assert.equal(g.cursor, 0, "the refused step changed nothing");
   says(() => act(g, { action: "theme_reveal" }), /still waiting/);

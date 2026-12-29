@@ -17,12 +17,8 @@ function render(s) {
   }
   const it = s.item;
   if (it.stage === "intro") return mount($("#app"), introBlock(it), themeNote(s.theme), foot(s));
-  // After a round the scores are what the room is looking at: the question gives way to a single line with its answer.
-  if (s.leaderboard && s.phase === "revealed") {
-    return mount($("#app"),
-      h("p", { class: "recap" }, h("span", { class: "muted" }, `${it.round} · the last answer: `), h("strong", {}, it.solution ?? "")),
-      board(s), foot(s));
-  }
+  // The last answer of a round gets the screen like any other. The scores come when the host asks for them, on their own.
+  if (s.leaderboard && s.phase === "revealed") return mount($("#app"), h("p", { class: "recap" }, h("span", { class: "muted" }, it.round)), board(s), foot(s));
   const paused = s.paused ? h("div", { class: "paused-banner" }, h("span", {}, "Paused")) : null;
   // During a pause the question comes down, unless the host chose to keep it up. Phones always keep theirs.
   if (paused && !s.pausedQuestion) return mount($("#app"), paused, foot(s));
@@ -49,7 +45,7 @@ async function refresh() {
     lastRaw = raw;
     render(s);
     drawn = true;
-    enterIfChanged(`${s.number}:${s.phase}:${s.item?.stage ?? ""}`, anim);
+    enterIfChanged(`${s.number}:${s.phase}:${s.item?.stage ?? ""}:${!!s.leaderboard}`, anim);
   } catch (e) {
     if (e.status === 401) { location.href = "/auth/login"; return; }
     lastRaw = ""; setTimeout(refresh, 3000); // forget what was drawn so the next good fetch redraws, and try again soon

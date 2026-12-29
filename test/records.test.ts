@@ -35,7 +35,7 @@ test("every finished question leaves a permanent record of what each team answer
   act(g, { action: "review", answerId: g.answers.find((a) => a.playerId === bob.id)!.id, points: 0.5 });
   step("close", "reveal", "next");
   submit(g, ann.id, { choice: 1 });
-  step("close", "reveal", "next");
+  step("close", "reveal", "scores", "next");
   submit(g, ann.id, { text: "yes", wager: 5 });
   submit(g, bob.id, { text: "no", wager: 2 });
   step("close", "reveal", "next");

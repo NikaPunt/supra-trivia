@@ -123,7 +123,7 @@ test("undo across the theme going public puts the theme, guesses and bonuses bac
   submitTheme(g, bob.id, "winter");
   step("close", "reveal");
   act(g, { action: "theme_review", guessId: g.themeGuesses.find((x) => x.playerId === bob.id)!.id, points: 0 });
-  step("next");
+  step("scores", "next");
   assert.equal(g.themeRevealed, true, "round two makes the theme public");
   assert.equal(g.themeBonus[ann.id], 4);
   assert.equal(g.themeGuesses.length, 0);
@@ -137,7 +137,7 @@ test("undo across the theme going public puts the theme, guesses and bonuses bac
   assert.equal(store.records(g.id).filter((r) => r.kind === "theme").length, 0, "the theme record was withdrawn");
   assert.equal(store.records(g.id).filter((r) => r.kind === "question").length, 0);
 
-  step("next");
+  step("scores", "next");
   assert.equal(g.themeRevealed, true);
   assert.equal(g.themeBonus[ann.id], 4);
   assert.equal(store.records(g.id).filter((r) => r.kind === "theme").length, 1, "filed once again");

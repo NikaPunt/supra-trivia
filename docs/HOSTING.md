@@ -22,8 +22,10 @@ Each question moves through four steps, always in this order, and the console on
 
 1. **Open.** Players answer. The only big button is **Close answers**.
 2. **Closed.** No more answers. Now you can **Reveal the answer**, or **Reopen answers** if you closed too early.
-3. **Revealed.** The answer shows, scores update, and the only button is **Next question** (or **Next round**, or **Finish the game**).
+3. **Revealed.** The answer shows, scores update, and the only button is **Next question**.
 4. Next question opens.
+
+The **last question of a round** has one more step. Its answer gets the screen like any other, and then you press **Show the scores**, which puts the scores on the TV and the phones by themselves. After that comes **Next round**. After the last question of the whole game, **Finish the game** goes straight from the answer to the final scores.
 
 **Final Jeopardy** questions add one step at the start: players see only the category and place their wagers, you press **Show the question** when you are ready (the console says how many have wagered), and from then on it runs as above. The answer clock starts when the question is shown.
 
@@ -38,7 +40,7 @@ Each question moves through four steps, always in this order, and the console on
 The console and the projector keep their last screen when a refresh fails, buttons included, and retry every few seconds. After about four seconds (eight on the projector, so the room never sees a short blip) a small "Connection lost. Retrying…" note appears at the bottom, and it goes by itself when the connection is back. Nothing needs reloading.
 
 ## Fixing a slip
-- **A wrong mark.** After the reveal the answers are still open to marking: change any of them with the buttons beside each answer. Nothing is banked until you press **Next question**.
+- **A wrong mark.** After the reveal the answers are still open to marking: change any of them with the buttons beside each answer. Nothing is banked until you press **Next question** (or **Next round**, or **Finish the game**).
 - **Next question pressed by mistake.** Until a team answers the new question (or wagers on it, or you show a Final Jeopardy question), the console offers **Go back to the previous question**. It puts the last question back exactly as it was at its reveal: its answers and marks, the confidence values it used, and, if it was the step into round two, the theme going back to secret with its guesses. The session record is corrected too, and the step is logged. It works once, and never on a finished game.
 - Once players have answered the new question there is no going back, so decide quickly. **Reopen answers** still covers closing a question too early.
 

@@ -1,11 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { act, hostView, joinPlayer, newGame, playerView, submit, submitTheme, type Game } from "../src/game.js";
+import { act, deckView, hostView, joinPlayer, newGame, playerView, submit, submitTheme, type Game } from "../src/game.js";
 import { roundsSchema } from "../src/modules/index.js";
 
 // The host's order is a waterfall: close, reveal, next. These follow it so each test can say what it means.
 const reveal = (g: Game) => { if (g.phase === "open") act(g, { action: "close" }); act(g, { action: "reveal" }); };
-const advance = (g: Game) => { if (g.phase !== "revealed") reveal(g); act(g, { action: "next" }); };
+const advance = (g: Game) => { if (g.phase !== "revealed") reveal(g); if (hostView(g).scoresDue) act(g, { action: "scores" }); act(g, { action: "next" }); };
 
 const textQ = (answers: string[], extra: object = {}) => ({ type: "text_qa", config: { question: "q", answers, ...extra } });
 const conf = (answers: string[]) => ({ type: "confidence", config: { question: "q", answers, poolId: "set", poolValues: [8, 6] } });
@@ -60,10 +60,43 @@ test("leaderboards only appear at the end of a round and at the end of the game"
   advance(g);
   submit(g, a.id, { text: "b" });
   reveal(g);
-  assert.equal(playerView(g, a.id).leaderboard?.[0]?.points, 2, "last question of round 1");
+  assert.equal(playerView(g, a.id).leaderboard, null, "the last answer of the round is shown by itself first");
+  act(g, { action: "scores" });
+  assert.equal(playerView(g, a.id).leaderboard?.[0]?.points, 2, "then the scores of round 1");
+  advance(g);
+  assert.equal(playerView(g, a.id).leaderboard, null, "gone again when round 2 opens");
+  reveal(g);
+  assert.equal(playerView(g, a.id).leaderboard, null, "the last answer of the game is shown by itself too");
+  act(g, { action: "next" });
+  assert.equal(g.phase, "ended");
+  assert.equal(playerView(g, a.id).leaderboard?.[0]?.points, 2, "and the final scores follow");
+});
+
+test("the scores are a step of their own at the end of a round, and only there", () => {
+  const { g, a } = start([{ title: "R1", modules: [textQ(["a"]), textQ(["b"])] }, { title: "R2", modules: [textQ(["c"])] }]);
+  const refused = (action: "scores" | "next", why: RegExp) => assert.throws(() => act(g, { action }), why);
+  refused("scores", /reveal the answer first/);
+  reveal(g);
+  refused("scores", /at the end of a round/);
+  act(g, { action: "next" });
+  submit(g, a.id, { text: "b" });
+  reveal(g);
+  assert.equal(hostView(g).scoresDue, true);
+  assert.equal(deckView(g).item!.solution, "b", "the projector has the answer");
+  assert.equal(deckView(g).leaderboard, null, "and not the scores");
+  refused("next", /show the scores first/);
+  act(g, { action: "scores" });
+  assert.equal(hostView(g).scoresDue, false);
+  assert.equal(deckView(g).leaderboard![0]!.points, 1);
+  refused("scores", /already showing/);
+  act(g, { action: "review", answerId: g.answers[0]!.id, points: 0.5 });
+  assert.equal(deckView(g).leaderboard![0]!.points, 0.5, "a mark changed now still counts");
+  act(g, { action: "next" });
+  act(g, { action: "undo_next" });
+  assert.equal(deckView(g).leaderboard, null, "going back returns to the answer");
   advance(g);
   reveal(g);
-  assert.equal(playerView(g, a.id).leaderboard?.[0]?.points, 2, "last question of the game");
+  refused("scores", /at the end of a round/);
 });
 
 test("secret theme: points are counted only after reveal, one bonus per player", () => {

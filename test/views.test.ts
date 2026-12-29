@@ -80,7 +80,7 @@ test("My answers shows stakes, a lost Final Jeopardy wager, and the theme bonus 
   submitTheme(g, ann.id, "fall");
   step("close", "reveal");
   assert.equal(hist(ann.id).themeBonus, 0, "the bonus is not shown while the theme is secret");
-  step("next"); // round two: the theme goes public
+  step("scores", "next"); // round two: the theme goes public
   assert.equal(hist(ann.id).themeBonus, 4);
   assert.equal(hist(ann.id).total, boardOf(g, "Ann"), "stake points and the bonus agree with the scoreboard");
   assert.deepEqual(hist(ann.id).rows.map((r) => [r.yourAnswer, r.points]), [["a (stake 8)", 8]]);
@@ -127,19 +127,19 @@ test("the host's whole-night list: every question and answer, with where the gam
   step("next");
   o = outline(g);
   assert.deepEqual(o.questions.map((q) => q.status), ["done", "current", "upcoming"]);
-  step("close", "reveal", "next", "showclue", "close", "reveal", "next");
+  step("close", "reveal", "scores", "next", "showclue", "close", "reveal", "next");
   assert.deepEqual(outline(g).questions.map((q) => q.status), ["done", "done", "done"], "all done once it has ended");
   assert.equal(outline(g).phase, "ended");
 });
 
 test("the projector lists more teams than a phone, and the host's answers say when each arrived", () => {
   const store = new GameStore(openDb(":memory:"));
-  const g = newGame({ hostEmail: "h@example.com", triviaId: "t", title: "T", rounds: roundsSchema.parse([{ title: "R", modules: [t("a"), t("b")] }]), code: "ABCDE", maxGuesses: 3 });
+  const g = newGame({ hostEmail: "h@example.com", triviaId: "t", title: "T", rounds: roundsSchema.parse([{ title: "R", modules: [t("a"), t("b")] }, { title: "R2", modules: [t("c")] }]), code: "ABCDE", maxGuesses: 3 });
   for (let i = 0; i < 40; i++) joinPlayer(g, `Team ${i}`);
   act(g, { action: "begin" });
   submit(g, g.players[3]!.id, { text: "a" });
   act(g, { action: "close" }); act(g, { action: "reveal" }); act(g, { action: "next" });
-  act(g, { action: "close" }); act(g, { action: "reveal" }); // the last question of the round: the scoreboard shows
+  act(g, { action: "close" }); act(g, { action: "reveal" }); act(g, { action: "scores" }); // the end of the round: the scoreboard shows
   assert.equal(deckView(g).leaderboard!.length, 24, "the projector shows up to 24");
   assert.equal(DECK_BOARD_ROWS, 24);
   assert.equal(playerView(g, g.players[0]!.id).leaderboard!.length, 10, "a phone still shows the top 10");

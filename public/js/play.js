@@ -189,6 +189,8 @@ function render(state) {
   if (it.stage === "intro") {
     return mount($("#app"), introBlock(it), h("p", { class: "muted" }, "The first question appears when the host starts the set."), themeCard(state), foot(state));
   }
+  // After a round the scores have the screen to themselves, as on the projector.
+  if (state.leaderboard) return mount($("#app"), board(state), h("p", { class: "muted" }, "The last answer is under My answers."), themeCard(state), foot(state));
   const mine = state.myAnswers;
   mount($("#app"),
     questionBlock(it, timerOf(state)),
@@ -205,7 +207,7 @@ function render(state) {
           inputFor(state),
           it.stage === "wager" ? null : (guessHistory(state) ?? (state.guessesLeft !== null ? h("p", { class: "muted" }, `Guesses left: ${state.guessesLeft}`) : null))),
     revealBlock(it),
-    themeCard(state), board(state), foot(state));
+    themeCard(state), foot(state));
 }
 
 // ---- the two screens: the game, and the team's own finished questions (kept apart so it can't be mistaken for the live question) ----
