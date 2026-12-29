@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { act, hostView, joinPlayer, newGame, playerView, submit, type Game } from "../src/game.js";
+import { act, deckView, hostView, joinPlayer, newGame, playerView, submit, type Game } from "../src/game.js";
 import { roundsSchema } from "../src/modules/index.js";
 import { openDb } from "../src/db.js";
 import { GameStore } from "../src/store.js";
@@ -125,6 +125,20 @@ test("pause freezes the clock and refuses answers; resume carries on with the ti
   assert.equal(g.paused, false);
   assert.ok(Math.abs(g.deadline! - Date.now() - (kept + 30_000)) < 100, "the clock restarts from what was left, plus what was added");
   submit(g, a.id, { text: "a" }); // answering works again
+});
+
+test("the host chooses whether the projector keeps the question up while paused, and the choice lasts", () => {
+  const { g } = make(60);
+  act(g, { action: "pause" });
+  assert.equal(deckView(g).pausedQuestion, false, "the question comes down unless the host says otherwise");
+  act(g, { action: "pausedquestion", show: true });
+  assert.equal(deckView(g).pausedQuestion, true);
+  assert.equal(g.paused, true, "changing it does not end the pause");
+  act(g, { action: "resume" });
+  act(g, { action: "pause" });
+  assert.equal(deckView(g).pausedQuestion, true, "the next pause remembers it");
+  act(g, { action: "pausedquestion", show: false });
+  assert.equal(deckView(g).pausedQuestion, false);
 });
 
 test("pause only applies to an open question, once, and can be ended by closing", () => {

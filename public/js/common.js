@@ -1,6 +1,5 @@
 import { connectionWatch, deckGrid } from "./layout.js";
-import { HORN_MARK, art } from "./art.js";
-export { art };
+import { HORN_MARK } from "./art.js";
 
 export const $ = (sel, el = document) => el.querySelector(sel);
 
@@ -168,31 +167,29 @@ export function revealBlock(it) {
     : null;
 }
 
-const SCENE = `<svg viewBox="0 0 800 240" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
-<rect width="800" height="240" fill="#142252"/>
-<circle cx="112" cy="54" r="31" fill="#efe6cf" opacity=".14"/><circle cx="112" cy="54" r="22" fill="#efe6cf"/>
-<g><ellipse cx="90" cy="104" rx="84" ry="8" fill="#8ea0cb"/><ellipse cx="250" cy="86" rx="124" ry="11" fill="#cfd8ec"/><ellipse cx="330" cy="99" rx="150" ry="10" fill="#8ea0cb"/><ellipse cx="560" cy="78" rx="132" ry="10" fill="#cfd8ec"/><ellipse cx="650" cy="92" rx="112" ry="9" fill="#8ea0cb"/><ellipse cx="470" cy="104" rx="70" ry="7" fill="#aebbdc"/></g>
-<g fill="none" stroke="#0b0a08" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M296 66q9-9 18 0q9-9 18 0"/><path d="M368 56q8-8 16 0q8-8 16 0"/><path d="M430 72q7-7 14 0q7-7 14 0"/></g>
-<path d="M0 152C90 118 190 130 280 148S470 152 560 136S720 122 800 140V240H0Z" fill="#4f5b1c"/>
-<path d="M0 178C120 160 240 174 360 169S600 160 800 174V240H0Z" fill="#a2a73a"/>
-<path d="M0 210C150 199 330 216 480 207S720 201 800 209V240H0Z" fill="#2b3012"/>
-<g><path d="M30 214c4-30 2-52 6-76" stroke="#2a1d10" stroke-width="9" fill="none" stroke-linecap="round"/><ellipse cx="34" cy="128" rx="30" ry="21" fill="#6f7a24"/><ellipse cx="58" cy="146" rx="20" ry="13" fill="#55621f"/></g>
-<g><rect x="548" y="128" width="196" height="9" fill="#e0a82e"/><rect x="552" y="137" width="5" height="44" fill="#2a1d10"/><rect x="642" y="137" width="5" height="44" fill="#2a1d10"/><rect x="734" y="137" width="5" height="44" fill="#2a1d10"/><ellipse cx="570" cy="125" rx="24" ry="7" fill="#7c8a26"/><ellipse cx="640" cy="124" rx="28" ry="8" fill="#6f7a24"/><ellipse cx="714" cy="125" rx="26" ry="7" fill="#7c8a26"/>
-<g fill="#3b1f3f"><circle cx="578" cy="145" r="4.5"/><circle cx="586" cy="145" r="4.5"/><circle cx="582" cy="152" r="4.5"/><circle cx="582" cy="159" r="4"/><circle cx="650" cy="145" r="4.5"/><circle cx="658" cy="145" r="4.5"/><circle cx="654" cy="152" r="4.5"/><circle cx="654" cy="159" r="4"/><circle cx="712" cy="145" r="4.5"/><circle cx="720" cy="145" r="4.5"/><circle cx="716" cy="152" r="4"/></g></g>
-<g><g fill="#0b0a08"><rect x="590" y="156" width="11" height="22" rx="2"/><rect x="612" y="156" width="11" height="22" rx="2"/><rect x="636" y="158" width="11" height="22" rx="2"/><rect x="662" y="156" width="11" height="22" rx="2"/><rect x="686" y="158" width="11" height="22" rx="2"/><rect x="589" y="146" width="13" height="5" rx="1"/><rect x="611" y="146" width="13" height="5" rx="1"/><rect x="661" y="146" width="13" height="5" rx="1"/></g>
-<g fill="#e3c39a"><circle cx="595.500" cy="153" r="5"/><circle cx="617.500" cy="153" r="5"/><circle cx="641.500" cy="154" r="5"/><circle cx="667.500" cy="153" r="5"/><circle cx="691.500" cy="154" r="5"/></g>
-<rect x="580" y="176" width="124" height="9" fill="#efe6cf"/><rect x="584" y="185" width="116" height="18" fill="#e4d9bc"/></g>
-<g><rect x="428" y="160" width="14" height="28" rx="3" fill="#c93a22"/><circle cx="435" cy="153" r="6" fill="#e3c39a"/><ellipse cx="435" cy="148" rx="13" ry="3.600" fill="#e0a82e"/><path d="M430 148q5-8 10 0z" fill="#e0a82e"/><rect x="429" y="188" width="5" height="12" fill="#0b0a08"/><rect x="437" y="188" width="5" height="12" fill="#0b0a08"/></g>
-<g><ellipse cx="258" cy="190" rx="26" ry="11" fill="#e8dcc0"/><ellipse cx="232" cy="185" rx="10" ry="7.500" fill="#e8dcc0"/><path d="M226 178q-5-7-10-6M236 178q2-8 8-9" stroke="#2a1d10" stroke-width="2.200" fill="none" stroke-linecap="round"/><g fill="#2a1d10"><rect x="241" y="198" width="4" height="12"/><rect x="250" y="198" width="4" height="12"/><rect x="268" y="198" width="4" height="12"/><rect x="277" y="198" width="4" height="12"/></g></g>
-</svg>`;
 
-/** The painted night scene. Decorative and fixed in its own palette. */
-export function scene() {
-  const el = document.createElement("div");
-  el.className = "scene";
-  el.setAttribute("aria-hidden", "true");
-  el.innerHTML = SCENE; // constant markup, no user data
-  return el;
+/**
+ * A title painted by a sign painter: every letter sits a little crooked, always the same way for the same words, so it
+ * does not jump when the page is redrawn. Screen readers get the plain words. The other looks show ordinary type.
+ */
+export function painted(tag, text, props = {}) {
+  let n = [...text].reduce((sum, c) => (sum * 31 + c.codePointAt(0)) % 2147483647, 7);
+  const roll = (a, b) => { n = (n * 16807) % 2147483647; return a + ((b - a) * n) / 2147483647; };
+  const letter = (c) => {
+    const el = h("span", { class: "ch" }, c);
+    el.style.setProperty("--turn", `${roll(-3.5, 3.5).toFixed(1)}deg`);
+    el.style.setProperty("--size", roll(0.94, 1.09).toFixed(2));
+    return el;
+  };
+  const words = text.split(/\s+/).filter(Boolean).flatMap((w, i) => [i ? " " : null, h("span", { class: "word" }, [...w].map(letter))]);
+  return h(tag, { ...props, class: `painted ${props.class ?? ""}`.trim() }, h("span", { class: "said" }, text), h("span", { "aria-hidden": "true" }, words));
+}
+
+/** Tells the stylesheet where in the tavern we are: "outside" (arriving), "inside" (playing), "scores" (after a round) or "feast" (the end). */
+export function setPlace(place, paused = false) {
+  document.body.dataset.place = place;
+  // "alone" or "board" on the projector: whether the question is still up beside the bear
+  if (paused) document.body.dataset.paused = paused; else delete document.body.dataset.paused;
 }
 
 const MARK = `<svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="10" fill="#142252"/><circle cx="40" cy="22" r="9" fill="#efe6cf"/><path d="M0 46Q18 36 34 44T64 40V64H0Z" fill="#6f7a24"/><path d="M0 54Q22 46 40 52T64 50V64H0Z" fill="#2a2f12"/><path d="M12 30q4-5 8 0q4-5 8 0" fill="none" stroke="#0b0a08" stroke-width="2.400" stroke-linecap="round"/></svg>`;
@@ -258,7 +255,7 @@ export function scoreSign(title, rows, { ended = false, extra = null, deck = fal
   const grid = deckGrid(rows.length);
   const style = deck ? `--cols:${grid.cols};--rows:${grid.rows}` : undefined;
   return h("div", { class: `card sign${deck ? " big" : ""}`, style },
-    h("div", { class: "signhead" }, h("h2", {}, title), ended ? null : art("still", { size: "thumb" })),
+    h("div", { class: "signhead" }, h("h2", {}, title)),
     rows.map((r, i) => h("div", { class: `rank${r.me ? " me" : ""}` },
       h("span", { class: "who" }, h("span", { class: "pos" }, String(i + 1)), h("span", { class: "nm" }, r.nickname), ended && i === 0 ? hornMark() : null),
       h("span", { class: "pts" }, r.points))),
@@ -272,9 +269,9 @@ function hornMark() {
   return s;
 }
 
-/** An empty list, with a giraffe to keep it company. */
+/** An empty list. In the Pirosmani look a giraffe puts her head in to see whether there is anything to eat. */
 export function emptyState(text) {
-  return h("div", { class: "empty" }, art("giraffe", { size: "thumb" }), h("p", { class: "muted" }, text));
+  return h("div", { class: "empty" }, h("div", { class: "peek", "aria-hidden": "true" }), h("p", { class: "muted" }, text));
 }
 
 /**

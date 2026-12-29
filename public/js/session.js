@@ -21,6 +21,12 @@ const undoNote = (s) => s.canUndo
   ? h("p", { class: "muted" }, "Pressed Next by mistake? ", h("button", { class: "linklike", onclick: () => { if (confirm("Go back to the previous question's answer? Its marks will be open to change again.")) act({ action: "undo_next" })(); } }, "Go back to the previous question"))
   : null;
 
+/** Shown during a pause. The projector follows it at once, and the choice is kept for the next pause. */
+const pausedQuestion = (s) => h("div", {},
+  h("label", { class: "check" },
+    h("input", { type: "checkbox", style: "width:auto", checked: !!s.pausedQuestion, onchange: (e) => act({ action: "pausedquestion", show: e.target.checked })() }), "Show question while paused"),
+  h("p", { class: "muted" }, "This changes the TV only. Phones always keep the question."));
+
 function controls(s) {
   const live = s.playerList.filter((p) => !p.kicked);
   const done = live.filter((p) => p.answered).length;
@@ -41,6 +47,7 @@ function controls(s) {
         const wagered = (s.wagers ?? []).filter((w) => w.wager !== null).length;
         return h("div", { class: "steps" },
           h("div", { class: "row" }, s.paused ? btn("Resume", { action: "resume" }, "primary") : [btn("Show the question", { action: "showclue" }, "primary"), btn("Pause", { action: "pause" })]),
+          s.paused ? pausedQuestion(s) : null,
           h("p", { class: wagered === live.length && live.length ? "ready" : "muted" }, `${wagered} of ${live.length} have wagered${wagered === live.length && live.length ? ": everyone is in" : ""}`),
           undoNote(s));
       }
@@ -49,7 +56,8 @@ function controls(s) {
       if (s.paused) {
         return h("div", { class: "steps" },
           h("div", { class: "row" }, btn("Resume", { action: "resume" }, "primary"), btn("Close answers", { action: "close" }), extend),
-          h("p", { class: "paused-text" }, s.timer?.left != null ? `Paused with ${clock(s.timer.left)} left. Answers are on hold.` : "Paused. Answers are on hold."));
+          h("p", { class: "paused-text" }, s.timer?.left != null ? `Paused with ${clock(s.timer.left)} left. Answers are on hold.` : "Paused. Answers are on hold."),
+          pausedQuestion(s));
       }
       return h("div", { class: "steps" },
         h("div", { class: "row" }, btn("Close answers", { action: "close" }, "primary"), btn("Pause", { action: "pause" }), extend),

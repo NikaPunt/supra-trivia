@@ -10,6 +10,7 @@ const MARK_MAX = 25_000;
 const actionSchema = z.union([
   z.object({ action: z.enum(["begin", "close", "reopen", "reveal", "next", "end", "theme_reveal", "pause", "resume", "showclue", "startset", "lock", "unlock", "undo_next"]) }),
   z.object({ action: z.enum(["kick", "letin"]), playerId: z.uuid() }),
+  z.object({ action: z.literal("pausedquestion"), show: z.boolean() }),
   z.object({ action: z.literal("extend"), seconds: z.number().int().min(5).max(600).optional() }),
   z.object({ action: z.literal("review"), answerId: z.uuid(), points: z.number().min(-MARK_MAX).max(MARK_MAX).multipleOf(0.5) }),
   z.object({ action: z.literal("theme_review"), guessId: z.uuid(), points: z.number().min(0).max(MARK_MAX).multipleOf(0.5) }),

@@ -1,4 +1,4 @@
-import { $, api, h, hostHeader, mount } from "./common.js";
+import { $, api, h, hostHeader, mount, painted } from "./common.js";
 const me = await hostHeader($("#bar"));
 if (me.role !== "admin") location.href = "/host.html";
 
@@ -73,7 +73,7 @@ function sessionsCard() {
   const list = view.sessions === "active" ? live : done;
   const tab = (key, label) => h("button", { role: "tab", "aria-selected": String(view.sessions === key), class: view.sessions === key ? "on" : "", onclick: () => { view.sessions = key; view.shown = 25; draw(); } }, label);
   return [
-    h("h1", {}, "Sessions"),
+    painted("h1", "Sessions"),
     h("div", { class: "tabs", role: "tablist", "aria-label": "Sessions" }, tab("active", `Live (${live.length})`), tab("ended", `Finished (${done.length})`)),
     list.length ? h("table", { class: "stack wide" }, h("tr", {}, ["Code", "Title", "Host", "Players", "State", "Opened", ""].map((x) => h("th", {}, x))),
       list.slice(0, view.shown).map((s) => h("tr", {}, h("td", {}, s.code), h("td", {}, s.title), h("td", {}, s.host), h("td", { "data-label": "Players" }, s.players), h("td", { "data-label": "State" }, s.phase), h("td", { class: "muted", title: when(s.createdAt), "data-label": "Opened" }, ago(s.createdAt)),
@@ -87,7 +87,7 @@ function sessionsCard() {
 
 function triviasCard() {
   return [
-    h("h1", {}, "Trivias"),
+    painted("h1", "Trivias"),
     data.trivias.length ? h("table", { class: "stack wide" }, h("tr", {}, ["Title", "Owner", "Last saved", ""].map((x) => h("th", {}, x))),
       data.trivias.map((t) => h("tr", {}, h("td", {}, t.title), h("td", {}, t.owner), h("td", { class: "muted", title: when(t.updated_at), "data-label": "Last saved" }, ago(t.updated_at)),
         h("td", {}, h("span", { class: "row" }, h("a", { class: "btn", href: `/builder.html?id=${t.id}` }, "Edit"),
@@ -97,7 +97,7 @@ function triviasCard() {
 
 function hostsCard() {
   return [
-    h("h1", {}, "Hosts"),
+    painted("h1", "Hosts"),
     h("p", { class: "muted" }, "Who may host is the list in config/hosts.json on the server; a change there applies at once, and removing someone locks them out at once. Sign-in times are known from when this log began."),
     h("table", { class: "stack wide" }, h("tr", {}, ["Email", "Role", "Last signed in", "Trivias", "Sessions", ""].map((x) => h("th", {}, x))),
       data.hosts.map((x) => h("tr", {}, h("td", {}, x.email), h("td", {}, h("span", { class: `badge ${x.role}` }, x.role)), h("td", { class: "muted", title: when(x.lastLogin), "data-label": "Last signed in" }, ago(x.lastLogin)), h("td", { "data-label": "Trivias" }, x.trivias),
@@ -115,7 +115,7 @@ function auditCard() {
   let timer;
   search.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(async () => { view.q = search.value.trim(); await loadAudit(true); draw(); const el = $("#audit input"); el?.focus(); el?.setSelectionRange(el.value.length, el.value.length); }, 300); });
   return h("section", { id: "audit" },
-    h("h1", {}, "Audit log"),
+    painted("h1", "Audit log"),
     h("p", { class: "muted" }, "Everything hosts and admins change: sign-ins, trivias created, saved and deleted, sessions opened, started and ended, players removed. Entries cannot be edited or removed from here. What players answered is in each session's Record."),
     h("div", { class: "row" }, search, h("span", { class: "grow" }), h("a", { class: "btn", href: "/api/admin/audit.csv", download: "trivia-audit.csv" }, "Download all (CSV)")),
     view.audit.length ? h("table", { class: "stack wide" }, h("tr", {}, ["When", "Who", "Did", "On", "Details", "From"].map((x) => h("th", {}, x))),
@@ -127,7 +127,7 @@ function auditCard() {
 
 function draw() {
   mount($("#app"),
-    h("div", { class: "row" }, h("h1", { class: "grow" }, "Overview"), h("button", { onclick: load }, "Refresh")),
+    h("div", { class: "row" }, painted("h1", "Overview", { class: "grow" }), h("button", { onclick: load }, "Refresh")),
     statusCard(), sessionsCard(), triviasCard(), hostsCard(), auditCard());
 }
 load().catch((e) => mount($("#app"), h("p", { class: "err" }, e.message)));

@@ -1,4 +1,4 @@
-import { $, api, connectionNote, enterIfChanged, h, keepAwake, live, mount, introBlock, questionBlock, revealBlock, scene, art, scoreSign, stable, syncClock, themeNote, timerOf } from "./common.js";
+import { $, api, connectionNote, enterIfChanged, h, keepAwake, live, mount, introBlock, painted, questionBlock, revealBlock, scoreSign, setPlace, stable, syncClock, themeNote, timerOf } from "./common.js";
 const id = new URLSearchParams(location.search).get("id");
 // The projector scales with the screen, so a 4K display is not a small column on a big black field.
 document.documentElement.classList.add("deck");
@@ -10,9 +10,10 @@ function board(s) {
 const foot = (s) => h("div", { class: "ft" }, h("span", {}, `Join at ${location.host}`), h("span", {}, `Room ${s.code}`));
 
 function render(s) {
-  if (s.phase === "lobby") return mount($("#app"), scene(), h("div", { class: "lobby" }, h("h1", {}, s.title), h("p", { class: "muted" }, `Join at ${location.host}`), h("div", { class: "code" }, s.code), h("p", { class: "muted" }, `${s.players} at the table`)), themeNote(s.theme));
+  setPlace(s.phase === "lobby" ? "outside" : s.phase === "ended" ? "feast" : s.leaderboard ? "scores" : "inside", s.paused && (s.pausedQuestion ? "board" : "alone"));
+  if (s.phase === "lobby") return mount($("#app"), h("div", { class: "lobby" }, painted("h1", s.title), h("p", { class: "muted" }, `Join at ${location.host}`), h("div", { class: "code" }, s.code), h("p", { class: "muted" }, `${s.players} at the table`)), themeNote(s.theme));
   if (s.phase === "ended") {
-    return mount($("#app"), art("tamada", { size: "wide" }), h("div", { class: "toast" }, h("span", { class: "geo" }, "გაუმარჯოს!"), h("span", { class: "plain" }, "Thanks for playing!")), themeNote(s.theme), board(s), foot(s));
+    return mount($("#app"), h("div", { class: "toast" }, h("span", { class: "geo" }, "გაუმარჯოს!"), h("span", { class: "plain" }, "Thanks for playing!")), themeNote(s.theme), board(s), foot(s));
   }
   const it = s.item;
   if (it.stage === "intro") return mount($("#app"), introBlock(it), themeNote(s.theme), foot(s));
@@ -22,9 +23,12 @@ function render(s) {
       h("p", { class: "recap" }, h("span", { class: "muted" }, `${it.round} · the last answer: `), h("strong", {}, it.solution ?? "")),
       board(s), foot(s));
   }
+  const paused = s.paused ? h("div", { class: "paused-banner" }, h("span", {}, "Paused")) : null;
+  // During a pause the question comes down, unless the host chose to keep it up. Phones always keep theirs.
+  if (paused && !s.pausedQuestion) return mount($("#app"), paused, foot(s));
   mount($("#app"),
     questionBlock(it, timerOf(s)),
-    s.paused ? h("div", { class: "paused-banner" }, art("bear", { size: "thumb" }), h("span", {}, "Paused")) : null,
+    paused,
     it.public.count ? h("p", { class: "muted" }, `List ${it.public.count} things${it.public.catchall ? ", plus anything else you like" : ""}.`) : null,
     it.public.options ? h("ol", {}, it.public.options.map((o) => h("li", {}, o))) : null,
     s.phase === "revealed" ? revealBlock(it) : h("p", { class: "muted" }, s.phase === "closed" ? "Answers closed" : it.stage === "wager" ? `${s.wagered}/${s.players} wagered` : `${s.answered}/${s.players} locked in`),
@@ -65,8 +69,23 @@ let size = 1;
 try { size = Math.min(2, Math.max(0.5, Number(localStorage.getItem(SIZE_KEY)) || 1)); } catch { /* storage blocked: start at normal */ }
 const root = document.documentElement;
 
-/** Uses the size you chose, or the largest smaller size that still fits the whole screen without scrolling. */
+/** Below these shares of the screen's height, a question or a team's name is hard to read from across the room. */
+const READABLE = { "#app .board p": 0.042, "#app .rank .nm": 0.026 };
+
+/**
+ * In the tavern the board hangs above the food. If a long question or a long list of teams would get too small there, or
+ * would not fit, the food goes first: the board takes the whole width, and only then does the text shrink as far as it
+ * must. Other looks have no food, so for them this changes nothing.
+ */
 function fit() {
+  document.body.dataset.board = "cozy";
+  fitText();
+  const small = Object.entries(READABLE).some(([sel, share]) => { const el = document.querySelector(sel); return el && parseFloat(getComputedStyle(el).fontSize) < innerHeight * share; });
+  if (small || document.documentElement.scrollHeight > innerHeight + 2) { document.body.dataset.board = "wide"; fitText(); }
+}
+
+/** Uses the size you chose, or the largest smaller size that still fits the whole screen without scrolling. */
+function fitText() {
   const set = (v) => root.style.setProperty("--deck-scale", v.toFixed(3));
   const fits = () => root.scrollHeight <= innerHeight + 2;
   set(size);

@@ -55,7 +55,8 @@ Every question has a countdown, **3 minutes by default**, and answers close by t
 ## Pausing
 For an interruption, press **Pause** while a question is open.
 - The clock freezes with the time that was left, and the time spent paused is not taken from the players.
-- Answers are refused while paused. Phones show a **Paused** note, the projector shows a big **PAUSED** banner, and both show the frozen time. Answers already given are kept.
+- Answers are refused while paused. Phones show a **Paused** note, the projector takes the question down and shows only that the game is paused. Phones keep the question and the frozen time. Answers already given are kept.
+- Tick **Show question while paused** to keep the question and the frozen time on the projector too. You can change it during a pause, and it stays that way for the rest of the game.
 - **Resume** carries on from what was left. **Add 30 seconds** still works while paused. **Close answers** also ends the pause.
 - It works on questions with no timer too, as a way to hold everyone for a moment.
 - It survives a server restart, and a paused question is never closed by the timer.

@@ -83,6 +83,8 @@ export interface Game {
   paused?: boolean;
   /** Milliseconds that were left on the clock when it was paused, or null if the question has no timer. */
   pausedLeft?: number | null;
+  /** Whether the projector keeps the question up during a pause. The host switches it, and it stays that way for the rest of the game. */
+  pausedQuestion?: boolean;
   phase: Phase;
   /** Index into the flattened list of items; -1 in the lobby. */
   cursor: number;
@@ -150,6 +152,8 @@ export type Action =
   /** Gives the open question more time. */
   | { action: "extend"; seconds?: number }
   | { action: "kick"; playerId: string }
+  /** Keeps the question on the projector while the game is paused, or takes it down. */
+  | { action: "pausedquestion"; show: boolean }
   /** Host sets the points for an answer by hand: full, half, none, a lost wager, or any amount in halves. */
   | { action: "review"; answerId: string; points: number }
   | { action: "theme_review"; guessId: string; points: number };
@@ -709,6 +713,10 @@ export function act(g: Game, a: Action): void {
       g.paused = false;
       g.pausedLeft = null;
       break;
+    case "pausedquestion":
+      need(g.phase !== "ended", "session has ended");
+      g.pausedQuestion = a.show;
+      break;
     case "next":
       need(g.phase === "revealed", g.phase === "open" || g.phase === "closed" ? "reveal the answer first" : "session is not running");
       // Going into round two, or finishing, makes the theme public.
@@ -937,6 +945,7 @@ export function deckView(g: Game) {
   const board = showBoard(g) ? ranking(g, g.phase === "revealed") : null;
   return {
     ...base(g),
+    pausedQuestion: !!g.pausedQuestion,
     item: itemMeta(g, false),
     theme: themePublic(g),
     answered: new Set(g.answers.map((a) => a.playerId)).size,
@@ -958,6 +967,7 @@ export function hostView(g: Game) {
     practice: !!g.practice,
     maxGuesses: g.maxGuesses,
     locked: !!g.locked,
+    pausedQuestion: !!g.pausedQuestion,
     canUndo: canUndoNext(g),
     // Teams that wagered and sent no answer, and what that costs them (Final Jeopardy with the rule on).
     forfeits: [...forfeits(g)].map(([pid, lost]) => ({ nickname: nick.get(pid) ?? "?", lost })),
